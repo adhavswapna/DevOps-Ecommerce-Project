@@ -33,16 +33,7 @@ export const deleteProduct = async (
 };
 
 /**
- * Upload product image to Product Service.
- *
- * Flow:
- * Vendor Dashboard
- *      ↓
- * Nginx /api/upload/image
- *      ↓
- * Product Service
- *      ↓
- * MinIO
+ * Upload product image
  */
 export const uploadProductImage = async (
   file: File
@@ -56,10 +47,24 @@ export const uploadProductImage = async (
     formData,
     {
       headers: {
-        "Content-Type":
-          "multipart/form-data",
+        "Content-Type": "multipart/form-data",
       },
     }
+  );
+
+  return data;
+};
+
+/**
+ * Update product
+ */
+export const updateProduct = async (
+  productId: string,
+  payload: any
+) => {
+  const { data } = await API.put(
+    `/products/${productId}`,
+    payload
   );
 
   return data;

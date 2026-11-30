@@ -103,3 +103,40 @@ export const login = async (
 
   return data;
 };
+
+
+/* =====================================================
+   VENDOR FORGOT PASSWORD
+===================================================== */
+
+export const forgotPassword = async (
+  email: string
+) => {
+  const { data } = await API.post(
+    "/auth/forgot-password",
+    {
+      email: email.trim(),
+    }
+  );
+
+  return data;
+};
+
+/* =====================================================
+   VENDOR RESET PASSWORD
+===================================================== */
+
+export const resetPassword = async (
+  token: string,
+  newPassword: string
+) => {
+  const { data } = await API.post(
+    "/auth/reset-password",
+    {
+      token,
+      newPassword,
+    }
+  );
+
+  return data;
+};

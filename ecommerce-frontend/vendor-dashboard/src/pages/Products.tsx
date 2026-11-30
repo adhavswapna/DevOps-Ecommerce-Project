@@ -5,6 +5,7 @@ import {
   createProduct,
   uploadProductImage,
   deleteProduct,
+  updateProduct,
 } from "../api/products";
 
 export default function Products() {
@@ -16,22 +17,13 @@ export default function Products() {
 
   const categories = [
     { id: "cat-beauty", name: "Beauty" },
-    {
-      id: "cat-electronics",
-      name: "Electronics",
-    },
-    {
-      id: "cat-fashion",
-      name: "Fashion",
-    },
-    {
-      id: "cat-home-kitchen",
-      name: "Home",
-    },
+    { id: "cat-electronics", name: "Electronics" },
+    { id: "cat-fashion", name: "Fashion" },
+    { id: "cat-home-kitchen", name: "Home" },
   ];
 
   // =========================
-  // CREATE PRODUCT FORM
+  // PRODUCT FORM
   // =========================
 
   const [form, setForm] = useState({
@@ -42,17 +34,15 @@ export default function Products() {
     description: "",
   });
 
-  const [image, setImage] =
-    useState<File | null>(null);
+  const [image, setImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState("");
 
-  const [imagePreview, setImagePreview] =
-    useState("");
+  // Edit mode
+  const [editingProductId, setEditingProductId] =
+    useState<string | null>(null);
 
-  const [loading, setLoading] =
-    useState(false);
-
-  const [loadingProducts, setLoadingProducts] =
-    useState(true);
+  const [loading, setLoading] = useState(false);
+  const [loadingProducts, setLoadingProducts] = useState(true);
 
   const [deletingProductId, setDeletingProductId] =
     useState<string | null>(null);
@@ -63,8 +53,7 @@ export default function Products() {
   // PRICE RANGE FILTER
   // =========================
 
-  const [priceRange, setPriceRange] =
-    useState("all");
+  const [priceRange, setPriceRange] = useState("all");
 
   // =========================
   // LOAD PRODUCTS
@@ -79,14 +68,8 @@ export default function Products() {
 
       setProducts(data);
     } catch (err) {
-      console.error(
-        "Failed to load products:",
-        err
-      );
-
-      setError(
-        "Unable to load products."
-      );
+      console.error("Failed to load products:", err);
+      setError("Unable to load products.");
     } finally {
       setLoadingProducts(false);
     }
@@ -104,26 +87,18 @@ export default function Products() {
     return products.filter((product) => {
       const price = Number(product.price);
 
-      if (priceRange === "all") {
-        return true;
-      }
+      if (priceRange === "all") return true;
 
       if (priceRange === "under20") {
         return price < 20000;
       }
 
       if (priceRange === "20to40") {
-        return (
-          price >= 20000 &&
-          price < 40000
-        );
+        return price >= 20000 && price < 40000;
       }
 
       if (priceRange === "40to60") {
-        return (
-          price >= 40000 &&
-          price <= 60000
-        );
+        return price >= 40000 && price <= 60000;
       }
 
       if (priceRange === "above60") {
@@ -149,37 +124,82 @@ export default function Products() {
       return;
     }
 
-    // Validate file type
     if (!file.type.startsWith("image/")) {
-      alert(
-        "Please select a valid image file."
-      );
+      alert("Please select a valid image file.");
 
       e.target.value = "";
       setImage(null);
       setImagePreview("");
-
       return;
     }
 
-    // Validate file size - 10 MB
     if (file.size > 10 * 1024 * 1024) {
-      alert(
-        "Image size must be less than 10 MB."
-      );
+      alert("Image size must be less than 10 MB.");
 
       e.target.value = "";
       setImage(null);
       setImagePreview("");
-
       return;
     }
 
     setImage(file);
 
-    setImagePreview(
-      URL.createObjectURL(file)
-    );
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  // =========================
+  // VALIDATE FORM
+  // =========================
+
+  const validateForm = () => {
+    if (!form.name.trim()) {
+      alert("Product name is required.");
+      return false;
+    }
+
+    if (!form.categoryId) {
+      alert("Please select a category.");
+      return false;
+    }
+
+    if (
+      form.price.trim() === "" ||
+      !Number.isFinite(Number(form.price)) ||
+      Number(form.price) < 0
+    ) {
+      alert("Please enter a valid product price.");
+      return false;
+    }
+
+    if (
+      form.stock.trim() === "" ||
+      !Number.isInteger(Number(form.stock)) ||
+      Number(form.stock) < 0
+    ) {
+      alert("Please enter a valid stock quantity.");
+      return false;
+    }
+
+    return true;
+  };
+
+  // =========================
+  // RESET FORM
+  // =========================
+
+  const resetForm = () => {
+    setEditingProductId(null);
+
+    setForm({
+      name: "",
+      categoryId: "",
+      price: "",
+      stock: "",
+      description: "",
+    });
+
+    setImage(null);
+    setImagePreview("");
   };
 
   // =========================
@@ -187,60 +207,18 @@ export default function Products() {
   // =========================
 
   const handleCreate = async () => {
-    // Product name validation
-    if (!form.name.trim()) {
-      alert(
-        "Product name is required."
-      );
-      return;
-    }
-
-    // Category validation
-    if (!form.categoryId) {
-      alert(
-        "Please select a category."
-      );
-      return;
-    }
-
-    // Price validation
-    if (!form.price) {
-      alert(
-        "Product price is required."
-      );
-      return;
-    }
-
-    // Stock validation
-    if (!form.stock) {
-      alert(
-        "Product stock is required."
-      );
-      return;
-    }
+    if (!validateForm()) return;
 
     try {
       setLoading(true);
 
       let imageUrl = "";
 
-      // =========================
-      // STEP 1:
-      // UPLOAD IMAGE
-      // =========================
-
+      // Upload image if selected
       if (image) {
-        console.log(
-          "Uploading product image..."
-        );
+        console.log("Uploading product image...");
 
-        const uploadResponse =
-          await uploadProductImage(image);
-
-        console.log(
-          "Image upload response:",
-          uploadResponse
-        );
+        const uploadResponse = await uploadProductImage(image);
 
         imageUrl = uploadResponse?.url;
 
@@ -250,63 +228,25 @@ export default function Products() {
           );
         }
 
-        console.log(
-          "MinIO image URL:",
-          imageUrl
-        );
+        console.log("MinIO image URL:", imageUrl);
       }
-
-      // =========================
-      // STEP 2:
-      // CREATE PRODUCT
-      // =========================
 
       await createProduct({
         name: form.name.trim(),
-
         categoryId: form.categoryId,
-
         price: Number(form.price),
-
         stock: Number(form.stock),
-
-        description:
-          form.description.trim(),
-
-        images: imageUrl
-          ? [imageUrl]
-          : [],
+        description: form.description.trim(),
+        images: imageUrl ? [imageUrl] : [],
       });
 
-      alert(
-        "Product created successfully ✅"
-      );
+      alert("Product created successfully!");
 
-      // =========================
-      // RESET FORM
-      // =========================
-
-      setForm({
-        name: "",
-        categoryId: "",
-        price: "",
-        stock: "",
-        description: "",
-      });
-
-      setImage(null);
-      setImagePreview("");
-
-      // =========================
-      // RELOAD PRODUCTS
-      // =========================
+      resetForm();
 
       await load();
     } catch (err: any) {
-      console.error(
-        "Failed to create product:",
-        err
-      );
+      console.error("Failed to create product:", err);
 
       alert(
         err?.response?.data?.message ||
@@ -316,6 +256,108 @@ export default function Products() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // =========================
+  // EDIT PRODUCT
+  // =========================
+
+  const handleEdit = (product: any) => {
+    setEditingProductId(product.id);
+
+    setForm({
+      name: product.name ?? "",
+      categoryId:
+        product.categoryId ??
+        product.category?.id ??
+        "",
+      price: String(product.price ?? ""),
+      stock: String(product.stock ?? ""),
+      description: product.description ?? "",
+    });
+
+    // No new image selected yet
+    setImage(null);
+
+    // Display existing image
+    setImagePreview(
+      product.images?.[0]?.url ?? ""
+    );
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
+
+  // =========================
+  // UPDATE PRODUCT
+  // =========================
+
+  const handleUpdate = async () => {
+    if (!editingProductId) return;
+
+    if (!validateForm()) return;
+
+    try {
+      setLoading(true);
+
+      const payload: any = {
+        name: form.name.trim(),
+        categoryId: form.categoryId,
+        price: Number(form.price),
+        stock: Number(form.stock),
+        description: form.description.trim(),
+      };
+
+      // Replace image only if a new image is selected
+      if (image) {
+        console.log("Uploading replacement image...");
+
+        const uploadResponse = await uploadProductImage(image);
+
+        const imageUrl = uploadResponse?.url;
+
+        if (!imageUrl) {
+          throw new Error(
+            "Image upload succeeded but no image URL was returned."
+          );
+        }
+
+        payload.images = [imageUrl];
+
+        console.log("Replacement image URL:", imageUrl);
+      }
+
+      // If no new image is selected, images is omitted.
+      // Backend will preserve existing images.
+
+      await updateProduct(editingProductId, payload);
+
+      alert("Product updated successfully!");
+
+      resetForm();
+
+      await load();
+    } catch (err: any) {
+      console.error("Failed to update product:", err);
+
+      alert(
+        err?.response?.data?.message ||
+          err?.message ||
+          "Failed to update product."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // =========================
+  // CANCEL EDIT
+  // =========================
+
+  const handleCancelEdit = () => {
+    resetForm();
   };
 
   // =========================
@@ -330,38 +372,28 @@ export default function Products() {
       `Are you sure you want to delete "${productName}"?\n\nThis action cannot be undone.`
     );
 
-    if (!confirmed) {
-      return;
-    }
+    if (!confirmed) return;
 
     try {
       setDeletingProductId(productId);
       setError("");
 
-      console.log(
-        "Deleting product:",
-        productId
-      );
-
       await deleteProduct(productId);
 
-      alert(
-        "Product deleted successfully ✅"
-      );
+      alert("Product deleted successfully!");
 
-      // Remove product immediately
-      // from frontend list
       setProducts((currentProducts) =>
         currentProducts.filter(
-          (product) =>
-            product.id !== productId
+          (product) => product.id !== productId
         )
       );
+
+      // Exit edit mode if the edited product is deleted
+      if (editingProductId === productId) {
+        resetForm();
+      }
     } catch (err: any) {
-      console.error(
-        "Failed to delete product:",
-        err
-      );
+      console.error("Failed to delete product:", err);
 
       alert(
         err?.response?.data?.message ||
@@ -373,11 +405,13 @@ export default function Products() {
     }
   };
 
+  // =========================
+  // RENDER
+  // =========================
+
   return (
     <div>
-      {/* =========================
-          PAGE TITLE
-      ========================= */}
+      {/* PAGE TITLE */}
 
       <h1
         style={{
@@ -389,9 +423,7 @@ export default function Products() {
         My Products
       </h1>
 
-      {/* =========================
-          CREATE PRODUCT
-      ========================= */}
+      {/* PRODUCT FORM */}
 
       <div
         style={{
@@ -399,8 +431,7 @@ export default function Products() {
           padding: "20px",
           borderRadius: "8px",
           marginBottom: "25px",
-          boxShadow:
-            "0 1px 3px rgba(0,0,0,0.1)",
+          boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
         }}
       >
         <h2
@@ -410,7 +441,7 @@ export default function Products() {
             marginBottom: "15px",
           }}
         >
-          Add Product
+          {editingProductId ? "Edit Product" : "Add Product"}
         </h2>
 
         <div
@@ -420,9 +451,7 @@ export default function Products() {
             maxWidth: "600px",
           }}
         >
-          {/* =========================
-              PRODUCT NAME
-          ========================= */}
+          {/* PRODUCT NAME */}
 
           <input
             placeholder="Product Name"
@@ -436,15 +465,12 @@ export default function Products() {
             disabled={loading}
             style={{
               padding: "10px",
-              border:
-                "1px solid #d1d5db",
+              border: "1px solid #d1d5db",
               borderRadius: "6px",
             }}
           />
 
-          {/* =========================
-              CATEGORY
-          ========================= */}
+          {/* CATEGORY */}
 
           <select
             value={form.categoryId}
@@ -457,31 +483,24 @@ export default function Products() {
             disabled={loading}
             style={{
               padding: "10px",
-              border:
-                "1px solid #d1d5db",
+              border: "1px solid #d1d5db",
               borderRadius: "6px",
               background: "white",
             }}
           >
-            <option value="">
-              Select Category
-            </option>
+            <option value="">Select Category</option>
 
-            {categories.map(
-              (category) => (
-                <option
-                  key={category.id}
-                  value={category.id}
-                >
-                  {category.name}
-                </option>
-              )
-            )}
+            {categories.map((category) => (
+              <option
+                key={category.id}
+                value={category.id}
+              >
+                {category.name}
+              </option>
+            ))}
           </select>
 
-          {/* =========================
-              PRICE
-          ========================= */}
+          {/* PRICE */}
 
           <input
             type="number"
@@ -497,15 +516,12 @@ export default function Products() {
             min="0"
             style={{
               padding: "10px",
-              border:
-                "1px solid #d1d5db",
+              border: "1px solid #d1d5db",
               borderRadius: "6px",
             }}
           />
 
-          {/* =========================
-              STOCK
-          ========================= */}
+          {/* STOCK */}
 
           <input
             type="number"
@@ -521,15 +537,12 @@ export default function Products() {
             min="0"
             style={{
               padding: "10px",
-              border:
-                "1px solid #d1d5db",
+              border: "1px solid #d1d5db",
               borderRadius: "6px",
             }}
           />
 
-          {/* =========================
-              DESCRIPTION
-          ========================= */}
+          {/* DESCRIPTION */}
 
           <textarea
             placeholder="Description"
@@ -537,23 +550,19 @@ export default function Products() {
             onChange={(e) =>
               setForm({
                 ...form,
-                description:
-                  e.target.value,
+                description: e.target.value,
               })
             }
             disabled={loading}
             style={{
               padding: "10px",
-              border:
-                "1px solid #d1d5db",
+              border: "1px solid #d1d5db",
               borderRadius: "6px",
               minHeight: "80px",
             }}
           />
 
-          {/* =========================
-              IMAGE
-          ========================= */}
+          {/* IMAGE */}
 
           <div>
             <label
@@ -569,9 +578,7 @@ export default function Products() {
             <input
               type="file"
               accept="image/*"
-              onChange={
-                handleImageChange
-              }
+              onChange={handleImageChange}
               disabled={loading}
             />
 
@@ -584,11 +591,21 @@ export default function Products() {
             >
               Maximum size: 10 MB
             </p>
+
+            {editingProductId && (
+              <p
+                style={{
+                  fontSize: "13px",
+                  color: "#6b7280",
+                  marginTop: "5px",
+                }}
+              >
+                Select a new image only if you want to replace the existing image.
+              </p>
+            )}
           </div>
 
-          {/* =========================
-              IMAGE PREVIEW
-          ========================= */}
+          {/* IMAGE PREVIEW */}
 
           {imagePreview && (
             <div>
@@ -598,7 +615,9 @@ export default function Products() {
                   marginBottom: "6px",
                 }}
               >
-                Image Preview
+                {editingProductId && !image
+                  ? "Current Product Image"
+                  : "Image Preview"}
               </p>
 
               <img
@@ -609,43 +628,69 @@ export default function Products() {
                   height: "180px",
                   objectFit: "cover",
                   borderRadius: "8px",
-                  border:
-                    "1px solid #d1d5db",
+                  border: "1px solid #d1d5db",
                 }}
               />
             </div>
           )}
 
-          {/* =========================
-              CREATE BUTTON
-          ========================= */}
+          {/* CREATE / UPDATE BUTTON */}
 
           <button
-            onClick={handleCreate}
+            onClick={
+              editingProductId
+                ? handleUpdate
+                : handleCreate
+            }
             disabled={loading}
             style={{
               padding: "12px",
-              background: "#111827",
+              background: editingProductId
+                ? "#2563eb"
+                : "#111827",
               color: "white",
               border: "none",
               borderRadius: "6px",
-              cursor: loading
-                ? "not-allowed"
-                : "pointer",
+              cursor: loading ? "not-allowed" : "pointer",
+              fontWeight: "bold",
             }}
           >
             {loading
-              ? image
-                ? "Uploading & Creating..."
-                : "Creating..."
-              : "Create Product"}
+              ? editingProductId
+                ? image
+                  ? "Uploading & Updating..."
+                  : "Updating..."
+                : image
+                  ? "Uploading & Creating..."
+                  : "Creating..."
+              : editingProductId
+                ? "Update Product"
+                : "Create Product"}
           </button>
+
+          {/* CANCEL EDIT BUTTON */}
+
+          {editingProductId && (
+            <button
+              onClick={handleCancelEdit}
+              disabled={loading}
+              style={{
+                padding: "12px",
+                background: "#6b7280",
+                color: "white",
+                border: "none",
+                borderRadius: "6px",
+                cursor: loading ? "not-allowed" : "pointer",
+                fontWeight: "bold",
+              }}
+            >
+              Cancel
+            </button>
+          )}
         </div>
       </div>
 
-      {/* =========================
-          PRODUCT LIST TITLE
-      ========================= */}
+      {/* PRODUCT LIST TITLE */}
 
       <h2
         style={{
@@ -657,9 +702,7 @@ export default function Products() {
         My Product List
       </h2>
 
-      {/* =========================
-          PRICE RANGE FILTER
-      ========================= */}
+      {/* PRICE RANGE FILTER */}
 
       <div
         style={{
@@ -669,177 +712,53 @@ export default function Products() {
           marginBottom: "20px",
         }}
       >
-        {/* ALL */}
-
-        <button
-          onClick={() =>
-            setPriceRange("all")
-          }
-          style={{
-            padding: "9px 16px",
-            borderRadius: "6px",
-            border:
-              "1px solid #d1d5db",
-            background:
-              priceRange === "all"
-                ? "#111827"
-                : "white",
-            color:
-              priceRange === "all"
-                ? "white"
-                : "#111827",
-            cursor: "pointer",
-            fontWeight:
-              priceRange === "all"
-                ? "bold"
-                : "normal",
-          }}
-        >
-          All
-        </button>
-
-        {/* UNDER 20K */}
-
-        <button
-          onClick={() =>
-            setPriceRange("under20")
-          }
-          style={{
-            padding: "9px 16px",
-            borderRadius: "6px",
-            border:
-              "1px solid #d1d5db",
-            background:
-              priceRange === "under20"
-                ? "#111827"
-                : "white",
-            color:
-              priceRange === "under20"
-                ? "white"
-                : "#111827",
-            cursor: "pointer",
-            fontWeight:
-              priceRange === "under20"
-                ? "bold"
-                : "normal",
-          }}
-        >
-          Under ₹20,000
-        </button>
-
-        {/* 20K - 40K */}
-
-        <button
-          onClick={() =>
-            setPriceRange("20to40")
-          }
-          style={{
-            padding: "9px 16px",
-            borderRadius: "6px",
-            border:
-              "1px solid #d1d5db",
-            background:
-              priceRange === "20to40"
-                ? "#111827"
-                : "white",
-            color:
-              priceRange === "20to40"
-                ? "white"
-                : "#111827",
-            cursor: "pointer",
-            fontWeight:
-              priceRange === "20to40"
-                ? "bold"
-                : "normal",
-          }}
-        >
-          ₹20,000 - ₹40,000
-        </button>
-
-        {/* 40K - 60K */}
-
-        <button
-          onClick={() =>
-            setPriceRange("40to60")
-          }
-          style={{
-            padding: "9px 16px",
-            borderRadius: "6px",
-            border:
-              "1px solid #d1d5db",
-            background:
-              priceRange === "40to60"
-                ? "#111827"
-                : "white",
-            color:
-              priceRange === "40to60"
-                ? "white"
-                : "#111827",
-            cursor: "pointer",
-            fontWeight:
-              priceRange === "40to60"
-                ? "bold"
-                : "normal",
-          }}
-        >
-          ₹40,000 - ₹60,000
-        </button>
-
-        {/* ABOVE 60K */}
-
-        <button
-          onClick={() =>
-            setPriceRange("above60")
-          }
-          style={{
-            padding: "9px 16px",
-            borderRadius: "6px",
-            border:
-              "1px solid #d1d5db",
-            background:
-              priceRange === "above60"
-                ? "#111827"
-                : "white",
-            color:
-              priceRange === "above60"
-                ? "white"
-                : "#111827",
-            cursor: "pointer",
-            fontWeight:
-              priceRange === "above60"
-                ? "bold"
-                : "normal",
-          }}
-        >
-          Above ₹60,000
-        </button>
+        {[
+          { id: "all", label: "All" },
+          { id: "under20", label: "Under ₹20,000" },
+          { id: "20to40", label: "₹20,000 - ₹40,000" },
+          { id: "40to60", label: "₹40,000 - ₹60,000" },
+          { id: "above60", label: "Above ₹60,000" },
+        ].map((filter) => (
+          <button
+            key={filter.id}
+            onClick={() => setPriceRange(filter.id)}
+            style={{
+              padding: "9px 16px",
+              borderRadius: "6px",
+              border: "1px solid #d1d5db",
+              background:
+                priceRange === filter.id
+                  ? "#111827"
+                  : "white",
+              color:
+                priceRange === filter.id
+                  ? "white"
+                  : "#111827",
+              cursor: "pointer",
+              fontWeight:
+                priceRange === filter.id
+                  ? "bold"
+                  : "normal",
+            }}
+          >
+            {filter.label}
+          </button>
+        ))}
       </div>
 
-      {/* =========================
-          LOADING
-      ========================= */}
+      {/* LOADING */}
 
-      {loadingProducts && (
-        <p>Loading products...</p>
-      )}
+      {loadingProducts && <p>Loading products...</p>}
 
-      {/* =========================
-          ERROR
-      ========================= */}
+      {/* ERROR */}
 
       {error && (
-        <p
-          style={{
-            color: "#dc2626",
-          }}
-        >
+        <p style={{ color: "#dc2626" }}>
           {error}
         </p>
       )}
 
-      {/* =========================
-          NO PRODUCTS
-      ========================= */}
+      {/* NO PRODUCTS */}
 
       {!loadingProducts &&
         !error &&
@@ -855,9 +774,7 @@ export default function Products() {
           </div>
         )}
 
-      {/* =========================
-          NO PRODUCTS IN FILTER
-      ========================= */}
+      {/* NO PRODUCTS IN FILTER */}
 
       {!loadingProducts &&
         !error &&
@@ -871,14 +788,11 @@ export default function Products() {
               color: "#6b7280",
             }}
           >
-            No products found in this
-            price range.
+            No products found in this price range.
           </div>
         )}
 
-      {/* =========================
-          PRODUCT LIST
-      ========================= */}
+      {/* PRODUCT LIST */}
 
       <div
         style={{
@@ -893,13 +807,10 @@ export default function Products() {
               background: "white",
               padding: "18px",
               borderRadius: "8px",
-              boxShadow:
-                "0 1px 3px rgba(0,0,0,0.1)",
+              boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
             }}
           >
-            {/* =========================
-                PRODUCT IMAGE
-            ========================= */}
+            {/* PRODUCT IMAGE */}
 
             {p.images?.length > 0 && (
               <img
@@ -915,9 +826,7 @@ export default function Products() {
               />
             )}
 
-            {/* =========================
-                PRODUCT NAME
-            ========================= */}
+            {/* PRODUCT NAME */}
 
             <h3
               style={{
@@ -928,39 +837,26 @@ export default function Products() {
               {p.name}
             </h3>
 
-            {/* =========================
-                CATEGORY
-            ========================= */}
+            {/* CATEGORY */}
 
             {p.category && (
               <p>
-                Category:{" "}
-                {p.category.name}
+                Category: {p.category.name}
               </p>
             )}
 
-            {/* =========================
-                PRICE
-            ========================= */}
+            {/* PRICE */}
 
             <p>
               Price: ₹
-              {Number(
-                p.price
-              ).toLocaleString("en-IN")}
+              {Number(p.price).toLocaleString("en-IN")}
             </p>
 
-            {/* =========================
-                STOCK
-            ========================= */}
+            {/* STOCK */}
 
-            <p>
-              Stock: {p.stock}
-            </p>
+            <p>Stock: {p.stock}</p>
 
-            {/* =========================
-                DESCRIPTION
-            ========================= */}
+            {/* DESCRIPTION */}
 
             {p.description && (
               <p
@@ -973,9 +869,7 @@ export default function Products() {
               </p>
             )}
 
-            {/* =========================
-                DELETE BUTTON
-            ========================= */}
+            {/* EDIT AND DELETE BUTTONS */}
 
             <div
               style={{
@@ -985,36 +879,44 @@ export default function Products() {
               }}
             >
               <button
-                onClick={() =>
-                  handleDelete(
-                    p.id,
-                    p.name
-                  )
-                }
+                onClick={() => handleEdit(p)}
+                disabled={loading || deletingProductId !== null}
+                style={{
+                  padding: "9px 16px",
+                  background: "#2563eb",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "6px",
+                  cursor: "pointer",
+                  fontWeight: "bold",
+                }}
+              >
+                Edit
+              </button>
+
+              <button
+                onClick={() => handleDelete(p.id, p.name)}
                 disabled={
-                  deletingProductId ===
-                  p.id
+                  deletingProductId === p.id ||
+                  loading
                 }
                 style={{
                   padding: "9px 16px",
                   background:
-                    deletingProductId ===
-                    p.id
+                    deletingProductId === p.id
                       ? "#9ca3af"
                       : "#dc2626",
                   color: "white",
                   border: "none",
                   borderRadius: "6px",
                   cursor:
-                    deletingProductId ===
-                    p.id
+                    deletingProductId === p.id
                       ? "not-allowed"
                       : "pointer",
                   fontWeight: "bold",
                 }}
               >
-                {deletingProductId ===
-                p.id
+                {deletingProductId === p.id
                   ? "Deleting..."
                   : "Delete"}
               </button>

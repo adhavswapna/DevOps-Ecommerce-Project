@@ -17,4 +17,4 @@ gatewayClass:
 service:
   enabled: true
   spec:
-    type: ClusterIP
+    type: NodePort

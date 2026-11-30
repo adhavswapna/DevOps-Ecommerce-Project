@@ -35,6 +35,8 @@ spec:
               containerPort: {{ .Values.service.targetPort }}
               protocol: TCP
 
+          # Load application configuration
+          # and credentials synced from Vault
           envFrom:
             - configMapRef:
                 name: product-service-config

@@ -7,6 +7,9 @@ import {
 
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+
 import Dashboard from "./pages/Dashboard";
 import Products from "./pages/Products";
 import Orders from "./pages/Orders";
@@ -60,21 +63,30 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         {/* Vendor Login */}
-
         <Route
           path="/login"
           element={<Login />}
         />
 
         {/* Vendor Registration */}
-
         <Route
           path="/register"
           element={<Register />}
         />
 
-        {/* Protected Vendor Dashboard */}
+        {/* Vendor Forgot Password */}
+        <Route
+          path="/forgot-password"
+          element={<ForgotPassword />}
+        />
 
+        {/* Vendor Reset Password */}
+        <Route
+          path="/reset-password"
+          element={<ResetPassword />}
+        />
+
+        {/* Protected Vendor Dashboard */}
         <Route
           path="/*"
           element={<ProtectedLayout />}

@@ -11,8 +11,12 @@ routes:
   - path: /users
     service: user-service
     port: 3015
-
+    
   - path: /products
+    service: product-service
+    port: 3003
+
+  - path: /upload
     service: product-service
     port: 3003
 

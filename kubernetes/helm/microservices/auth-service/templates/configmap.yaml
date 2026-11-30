@@ -17,3 +17,5 @@ data:
   REDIS_URL: {{ .Values.config.redisUrl | quote }}
 
   JWT_EXPIRES_IN: {{ .Values.config.jwtExpiresIn | quote }}
+  FRONTEND_URL: {{ .Values.config.frontendUrl | quote }}
+  VENDOR_FRONTEND_URL: {{ .Values.config.vendorFrontendUrl | quote }}

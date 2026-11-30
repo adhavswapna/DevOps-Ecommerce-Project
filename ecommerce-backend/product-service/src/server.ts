@@ -5,6 +5,7 @@ import http from "http";
 
 import app from "./app";
 import { prisma } from "./db/prisma/prisma";
+import { initMinio } from "./minio/minio-client";
 
 const PORT = Number(process.env.PORT) || 3003;
 
@@ -18,6 +19,11 @@ async function startServer(): Promise<void> {
     await prisma.$connect();
     console.log("✅ Database connected");
 
+    // Initialize MinIO
+    await initMinio();
+    console.log("✅ MinIO connected and initialized");
+
+    // Start HTTP server
     const server = http.createServer(app);
 
     server.listen(PORT, () => {
@@ -26,7 +32,9 @@ async function startServer(): Promise<void> {
 
     // Graceful shutdown
     const gracefulShutdown = async (signal: string) => {
-      console.log(`\n${signal} received. Shutting down Product Service...`);
+      console.log(
+        `\n${signal} received. Shutting down Product Service...`
+      );
 
       server.close(async () => {
         try {
@@ -42,6 +50,7 @@ async function startServer(): Promise<void> {
 
     process.on("SIGINT", () => void gracefulShutdown("SIGINT"));
     process.on("SIGTERM", () => void gracefulShutdown("SIGTERM"));
+
   } catch (error) {
     console.error("❌ Failed to start Product Service:", error);
 

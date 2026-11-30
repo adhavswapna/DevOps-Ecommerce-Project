@@ -17,3 +17,4 @@ data:
   REDIS_PORT: {{ .Values.config.redisPort | quote }}
 
   JWT_EXPIRES_IN: {{ .Values.config.jwtExpiresIn | quote }}
+  PRODUCT_SERVICE_URL: {{ .Values.config.productServiceUrl | quote }} 

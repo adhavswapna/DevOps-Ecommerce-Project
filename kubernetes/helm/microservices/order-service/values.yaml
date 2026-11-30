@@ -29,3 +29,4 @@ config:
   redisPort: "6379"
 
   jwtExpiresIn: "7d"
+  productServiceUrl: "http://product-service:3003"

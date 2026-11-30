@@ -892,9 +892,13 @@ static async updateVendorStatus(
     });
 
     const frontendUrl =
-      process.env.FRONTEND_URL ||
-      process.env.NEXT_PUBLIC_FRONTEND_URL ||
-      "http://localhost:3000";
+      user.role === Role.VENDOR
+        ? process.env.VENDOR_FRONTEND_URL ||
+          "http://localhost:5173"
+        : process.env.FRONTEND_URL ||
+          process.env.NEXT_PUBLIC_FRONTEND_URL ||
+          "http://localhost:3000";	
+
 
     const resetUrl =
       `${frontendUrl}/reset-password?token=${rawToken}`;

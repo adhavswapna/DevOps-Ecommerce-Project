@@ -5,6 +5,7 @@ metadata:
   namespace: ecommerce-dev
   labels:
     app: product-service
+
 data:
   NODE_ENV: {{ .Values.config.nodeEnv | quote }}
   PORT: {{ .Values.service.targetPort | quote }}
@@ -17,3 +18,13 @@ data:
   REDIS_PORT: {{ .Values.config.redisPort | quote }}
 
   JWT_EXPIRES_IN: {{ .Values.config.jwtExpiresIn | quote }}
+
+  # MinIO internal Kubernetes connection
+  MINIO_ENDPOINT: {{ .Values.config.minioEndpoint | quote }}
+  MINIO_PORT: {{ .Values.config.minioPort | quote }}
+
+  # MinIO browser-accessible connection
+  MINIO_PUBLIC_ENDPOINT: {{ .Values.config.minioPublicEndpoint | quote }}
+  MINIO_PUBLIC_PORT: {{ .Values.config.minioPublicPort | quote }}
+  
+  VENDOR_SERVICE_URL: {{ .Values.config.vendorServiceUrl | quote }}

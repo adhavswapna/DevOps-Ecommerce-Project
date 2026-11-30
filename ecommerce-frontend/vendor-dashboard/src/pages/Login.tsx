@@ -65,6 +65,7 @@ export default function Login() {
       </h2>
 
       <form onSubmit={submit}>
+        {/* Email Field */}
         <div style={{ marginBottom: "15px" }}>
           <label>Email</label>
 
@@ -74,10 +75,12 @@ export default function Login() {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Enter vendor email"
             autoComplete="email"
+            required
             style={inputStyle}
           />
         </div>
 
+        {/* Password Field */}
         <div style={{ marginBottom: "15px" }}>
           <label>Password</label>
 
@@ -87,10 +90,30 @@ export default function Login() {
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Enter password"
             autoComplete="current-password"
+            required
             style={inputStyle}
           />
         </div>
 
+        {/* Forgot Password Link */}
+        <div style={{ textAlign: "right", marginBottom: "15px" }}>
+          <button
+            type="button"
+            onClick={() => navigate("/forgot-password")}
+            style={{
+              border: "none",
+              background: "none",
+              color: "#2563eb",
+              cursor: "pointer",
+              padding: "5px 0",
+              fontSize: "14px",
+            }}
+          >
+            Forgot Password?
+          </button>
+        </div>
+
+        {/* Login Button */}
         <button
           type="submit"
           disabled={loading}
@@ -104,6 +127,7 @@ export default function Login() {
         </button>
       </form>
 
+      {/* Vendor Registration */}
       <div
         style={{
           marginTop: "25px",

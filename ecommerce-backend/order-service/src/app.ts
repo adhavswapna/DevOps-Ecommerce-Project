@@ -6,15 +6,23 @@ const app = express();
 
 /* ================= MIDDLEWARE ================= */
 
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://localhost:5173",
+];
+
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: allowedOrigins,
     credentials: true,
-    allowedHeaders: ["Content-Type", "Authorization"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "Accept",
+    ],
   })
 );
-
-app.options("*", cors());
 
 app.use(express.json());
 

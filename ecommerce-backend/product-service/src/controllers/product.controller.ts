@@ -491,6 +491,7 @@ export async function editProduct(
       stock,
       priceRange,
       categoryId,
+      images,	
     } = req.body;
 
     /**
@@ -576,8 +577,29 @@ export async function editProduct(
       updateData.categoryId =
         categoryId || null;
     }
-
     /**
+ * Handle product image updates.
+ */
+   if (images !== undefined) {
+     if (!Array.isArray(images)) {
+       return res.status(400).json({
+         success: false,
+         message: "Invalid images format",
+       });
+     }
+
+     updateData.images = images.map((image: any) => ({
+       url:
+         typeof image === "string"
+           ? image
+           : image.url,
+       altText:
+         typeof image === "string"
+           ? null
+           : image.altText ?? null,
+       }));
+     }
+       /**
      * IMPORTANT:
      *
      * Do not accept vendorId from

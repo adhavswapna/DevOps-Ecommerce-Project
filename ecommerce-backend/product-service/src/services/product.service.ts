@@ -423,6 +423,7 @@ export async function updateProduct(
 
     const {
       vendorId: _ignoredVendorId,
+      images,	
       ...safeData
     } = data;
 
@@ -439,6 +440,16 @@ export async function updateProduct(
         data: {
           ...safeData,
           vendorId: vendor.id,
+
+          ...(Array.isArray(images)
+    	    ? {
+                images: {
+                  deleteMany: {},
+                  create: images,
+             },
+            }
+          : {}),
+	
         },
 
         include: {

@@ -26,9 +26,22 @@ resources:
 
 config:
   nodeEnv: development
+
   kafkaBroker: kafka:9092
   kafkaClientId: product-service
   enableKafka: "true"
+
   redisHost: redis
   redisPort: "6379"
+
   jwtExpiresIn: "7d"
+
+  # MinIO internal connection
+  minioEndpoint: minio
+  minioPort: "9000"
+
+  # MinIO browser connection
+  minioPublicEndpoint: "172.18.0.2"
+  minioPublicPort: "30900"
+ 
+  vendorServiceUrl: "http://vendor-service:3012/vendors"
