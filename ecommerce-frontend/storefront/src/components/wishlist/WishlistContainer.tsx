@@ -1,6 +1,6 @@
 "use client";
 
-import WishlistItemCard from "./WishlistItem";
+import WishlistItemCard from "./WishlistItems";
 
 import { useWishlist } from "@/hooks/useWishlist";
 

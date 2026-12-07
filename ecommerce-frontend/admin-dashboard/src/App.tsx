@@ -1,3 +1,5 @@
+import type { ReactNode, CSSProperties } from "react";
+
 import {
   BrowserRouter,
   Navigate,
@@ -8,6 +10,10 @@ import {
 } from "react-router-dom";
 
 import Login from "./pages/Login";
+import FirstAdminSetup from "./pages/FirstAdminSetup";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+
 import Dashboard from "./pages/Dashboard";
 import CreateAdmin from "./pages/CreateAdmin";
 import BanUser from "./pages/BanUser";
@@ -15,6 +21,7 @@ import Vendors from "./pages/Vendors";
 import Users from "./pages/Users";
 import Refunds from "./pages/Refunds";
 import Analytics from "./pages/Analytics";
+import ProductApprovals from "./pages/ProductApprovals";
 
 /* =====================================================
    PROTECTED ROUTE
@@ -23,7 +30,7 @@ import Analytics from "./pages/Analytics";
 function ProtectedRoute({
   children,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const token = localStorage.getItem("adminToken");
 
@@ -35,7 +42,7 @@ function ProtectedRoute({
 }
 
 /* =====================================================
-   ADMIN LAYOUT
+   ORIGINAL ADMIN LAYOUT
 ===================================================== */
 
 function DashboardLayout() {
@@ -70,9 +77,7 @@ function DashboardLayout() {
         background: "#f5f6f8",
       }}
     >
-      {/* =================================================
-          HEADER
-      ================================================= */}
+      {/* HEADER */}
 
       <header
         style={{
@@ -85,20 +90,12 @@ function DashboardLayout() {
         }}
       >
         <div>
-          <h2
-            style={{
-              margin: 0,
-            }}
-          >
+          <h2 style={{ margin: 0 }}>
             ShopSphere Admin
           </h2>
 
           {user && (
-            <small
-              style={{
-                color: "#666",
-              }}
-            >
+            <small style={{ color: "#666" }}>
               {user.name || "Admin"}
               {user.email ? ` — ${user.email}` : ""}
             </small>
@@ -120,9 +117,7 @@ function DashboardLayout() {
         </button>
       </header>
 
-      {/* =================================================
-          NAVIGATION
-      ================================================= */}
+      {/* NAVIGATION */}
 
       <nav
         style={{
@@ -140,6 +135,10 @@ function DashboardLayout() {
 
         <Link to="/vendors" style={linkStyle}>
           Vendors
+        </Link>
+
+        <Link to="/product-approvals" style={linkStyle}>
+          Product Approvals
         </Link>
 
         <Link to="/users" style={linkStyle}>
@@ -163,66 +162,49 @@ function DashboardLayout() {
         </Link>
       </nav>
 
-      {/* =================================================
-          PAGE CONTENT
-      ================================================= */}
+      {/* PAGE CONTENT */}
 
-      <main
-        style={{
-          padding: "30px",
-        }}
-      >
+      <main style={{ padding: "30px" }}>
         <Routes>
-          {/* Dashboard */}
-
           <Route
             path="/dashboard"
             element={<Dashboard />}
           />
-
-          {/* Vendors */}
 
           <Route
             path="/vendors"
             element={<Vendors />}
           />
 
-          {/* Users */}
+          <Route
+            path="/product-approvals"
+            element={<ProductApprovals />}
+          />
 
           <Route
             path="/users"
             element={<Users />}
           />
 
-          {/* Refunds */}
-
           <Route
             path="/refunds"
             element={<Refunds />}
           />
-
-          {/* Analytics */}
 
           <Route
             path="/analytics"
             element={<Analytics />}
           />
 
-          {/* Create Admin */}
-
           <Route
             path="/create-admin"
             element={<CreateAdmin />}
           />
 
-          {/* Ban User */}
-
           <Route
             path="/ban-user"
             element={<BanUser />}
           />
-
-          {/* Unknown admin route */}
 
           <Route
             path="*"
@@ -240,10 +222,10 @@ function DashboardLayout() {
 }
 
 /* =====================================================
-   NAV LINK STYLE
+   NAVIGATION LINK STYLE
 ===================================================== */
 
-const linkStyle: React.CSSProperties = {
+const linkStyle: CSSProperties = {
   padding: "9px 14px",
   borderRadius: "6px",
   background: "#f1f5f9",
@@ -260,18 +242,29 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* =================================================
-            LOGIN
-        ================================================= */}
+        {/* PUBLIC PAGES */}
 
         <Route
           path="/login"
           element={<Login />}
         />
 
-        {/* =================================================
-            PROTECTED ADMIN AREA
-        ================================================= */}
+        <Route
+          path="/setup-admin"
+          element={<FirstAdminSetup />}
+        />
+
+        <Route
+          path="/forgot-password"
+          element={<ForgotPassword />}
+        />
+
+        <Route
+          path="/reset-password"
+          element={<ResetPassword />}
+        />
+
+        {/* PROTECTED ADMIN DASHBOARD */}
 
         <Route
           path="/*"

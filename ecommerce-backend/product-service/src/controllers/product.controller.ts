@@ -1,4 +1,3 @@
-
 import { Request, Response } from "express";
 
 import {
@@ -9,7 +8,13 @@ import {
   updateProduct,
   deleteProduct,
   checkStock,
+  listPendingProducts,
+  reviewProduct,
 } from "../services/product.service";
+
+import {
+  ProductReviewAction,
+} from "@prisma/client";
 
 import {
   AuthenticatedRequest,
@@ -17,79 +22,32 @@ import {
 
 
 /* =====================================================
-   GET ALL PRODUCTS / FILTER BY CATEGORY
+   GET ALL APPROVED PRODUCTS
 ===================================================== */
-
-/**
- * GET /products
- *
- * Returns all products.
- *
- * GET /products?category=Electronics
- *
- * Returns only products in Electronics category.
- *
- * GET /products?category=Fashion
- *
- * Returns only products in Fashion category.
- */
 
 export async function getAllProducts(
   req: Request,
   res: Response
 ) {
   try {
-    /**
-     * Read category from query parameter.
-     *
-     * Example:
-     *
-     * /products?category=Electronics
-     */
-
     const category =
       typeof req.query.category === "string"
         ? req.query.category.trim()
         : undefined;
 
-    console.log(
-      "=============================================="
-    );
+    console.log("🛍️ GET APPROVED PRODUCTS");
+    console.log("🏷️ Category:", category || "ALL");
 
-    console.log(
-      "🛍️ GET PRODUCTS"
-    );
+    const products = await listProducts(category);
 
-    console.log(
-      "🏷️ Requested category:",
-      category || "ALL"
-    );
-
-    const products =
-      await listProducts(category);
-
-    console.log(
-      `✅ Returning ${products.length} products`
-    );
-
-    console.log(
-      "=============================================="
-    );
-
-    return res.status(200).json(
-      products
-    );
+    return res.status(200).json(products);
 
   } catch (error) {
-    console.error(
-      "❌ getAllProducts error:",
-      error
-    );
+    console.error("❌ getAllProducts error:", error);
 
     return res.status(500).json({
       success: false,
-      message:
-        "Failed to fetch products",
+      message: "Failed to fetch products",
     });
   }
 }
@@ -104,42 +62,16 @@ export async function getVendorProducts(
   res: Response
 ) {
   try {
-    /**
-     * userId comes from JWT.
-     */
-
-    const userId =
-      req.user?.userId;
+    const userId = req.user?.userId;
 
     if (!userId) {
       return res.status(401).json({
         success: false,
-        message:
-          "User ID missing from token",
+        message: "User ID missing from token",
       });
     }
 
-    console.log(
-      "🔐 Vendor products requested by userId:",
-      userId
-    );
-
-    /**
-     * Product service:
-     *
-     * userId
-     *   ↓
-     * Vendor Service
-     *   ↓
-     * vendor.id
-     *   ↓
-     * Product.vendorId
-     */
-
-    const products =
-      await listVendorProducts(
-        userId
-      );
+    const products = await listVendorProducts(userId);
 
     return res.status(200).json({
       success: true,
@@ -148,42 +80,29 @@ export async function getVendorProducts(
     });
 
   } catch (error: any) {
-    console.error(
-      "❌ getVendorProducts error:",
-      error
-    );
-
-    /**
-     * Vendor not found / not approved.
-     */
+    console.error("❌ getVendorProducts error:", error);
 
     if (
-      error.message?.includes(
-        "Approved active vendor"
-      ) ||
-      error.message?.includes(
-        "Vendor profile not found"
-      )
+      error.message?.includes("Approved active vendor") ||
+      error.message?.includes("Vendor profile not found")
     ) {
       return res.status(404).json({
         success: false,
-        message:
-          error.message,
+        message: error.message,
       });
     }
 
     return res.status(500).json({
       success: false,
       message:
-        error.message ||
-        "Failed to fetch vendor products",
+        error.message || "Failed to fetch vendor products",
     });
   }
 }
 
 
 /* =====================================================
-   GET PRODUCT BY ID
+   GET APPROVED PRODUCT BY ID
 ===================================================== */
 
 export async function getProduct(
@@ -196,13 +115,11 @@ export async function getProduct(
     if (!id) {
       return res.status(400).json({
         success: false,
-        message:
-          "Product ID is required",
+        message: "Product ID is required",
       });
     }
 
-    const product =
-      await getProductById(id);
+    const product = await getProductById(id);
 
     return res.status(200).json({
       success: true,
@@ -210,26 +127,18 @@ export async function getProduct(
     });
 
   } catch (error: any) {
-    console.error(
-      "getProduct error:",
-      error
-    );
+    console.error("❌ getProduct error:", error);
 
-    if (
-      error.message ===
-      "Product not found"
-    ) {
+    if (error.message === "Product not found") {
       return res.status(404).json({
         success: false,
-        message:
-          "Product not found",
+        message: "Product not found",
       });
     }
 
     return res.status(500).json({
       success: false,
-      message:
-        "Failed to fetch product",
+      message: "Failed to fetch product",
     });
   }
 }
@@ -244,27 +153,14 @@ export async function addProduct(
   res: Response
 ) {
   try {
-    /**
-     * Get authenticated userId.
-     */
-
-    const userId =
-      req.user?.userId;
+    const userId = req.user?.userId;
 
     if (!userId) {
       return res.status(401).json({
         success: false,
-        message:
-          "User ID missing from token",
+        message: "User ID missing from token",
       });
     }
-
-    /**
-     * Get fields from frontend.
-     *
-     * categoryId is accepted here so that
-     * products can be assigned to a category.
-     */
 
     const {
       name,
@@ -276,10 +172,6 @@ export async function addProduct(
       images,
     } = req.body;
 
-    /**
-     * Validate name.
-     */
-
     if (
       !name ||
       typeof name !== "string" ||
@@ -287,168 +179,110 @@ export async function addProduct(
     ) {
       return res.status(400).json({
         success: false,
-        message:
-          "Product name is required",
+        message: "Product name is required",
       });
     }
-
-    /**
-     * Validate price.
-     */
 
     if (
       price === undefined ||
       price === null ||
-      Number.isNaN(Number(price))
+      !Number.isFinite(Number(price)) ||
+      Number(price) < 0
     ) {
       return res.status(400).json({
         success: false,
-        message:
-          "Valid price is required",
+        message: "Valid price is required",
       });
     }
-
-    /**
-     * Validate stock.
-     */
 
     if (
       stock === undefined ||
       stock === null ||
-      Number.isNaN(Number(stock))
+      !Number.isInteger(Number(stock)) ||
+      Number(stock) < 0
     ) {
       return res.status(400).json({
         success: false,
-        message:
-          "Valid stock is required",
+        message: "Valid stock is required",
       });
     }
-
-    /**
-     * Build product data.
-     *
-     * vendorId is intentionally NOT taken
-     * from frontend.
-     */
 
     const productData: any = {
       name: name.trim(),
       price: Number(price),
-      description:
-        description ?? null,
+      description: description ?? null,
       stock: Number(stock),
     };
-
-    /**
-     * Add categoryId only when supplied.
-     */
 
     if (
       categoryId !== undefined &&
       categoryId !== null &&
       categoryId !== ""
     ) {
-      productData.categoryId =
-        categoryId;
+      productData.categoryId = categoryId;
     }
 
-    /**
-     * Add priceRange only if supplied.
-     */
-
-    if (
-      priceRange !== undefined
-    ) {
-      productData.priceRange =
-        priceRange;
+    if (priceRange !== undefined) {
+      productData.priceRange = priceRange;
     }
 
-    /**
-     * Images.
-     */
+    if (images !== undefined) {
+      if (!Array.isArray(images)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid images format",
+        });
+      }
 
-    if (
-      Array.isArray(images)
-    ) {
       productData.images = {
-        create: images.map(
-          (image: any) => ({
-            url:
-              typeof image === "string"
-                ? image
-                : image.url,
-            altText:
-              typeof image === "string"
-                ? null
-                : image.altText ?? null,
-          })
-        ),
+        create: images.map((image: any) => ({
+          url:
+            typeof image === "string"
+              ? image
+              : image.url,
+          altText:
+            typeof image === "string"
+              ? null
+              : image.altText ?? null,
+        })),
       };
     }
 
-    console.log(
-      "🔐 Creating product for userId:",
-      userId
-    );
-
-    console.log(
-      "🏷️ Product categoryId:",
-      categoryId || "NONE"
-    );
-
     /**
-     * Service determines vendor from
-     * authenticated userId.
+     * Product Service determines vendorId
+     * from authenticated userId.
+     *
+     * Product status is always PENDING.
      */
 
-    const product =
-      await createProduct(
-        productData,
-        userId
-      );
-
-    console.log(
-      "✅ Product created:",
-      product.id,
-      "vendorId:",
-      product.vendorId,
-      "categoryId:",
-      product.categoryId
+    const product = await createProduct(
+      productData,
+      userId
     );
 
     return res.status(201).json({
       success: true,
-      message:
-        "Product created successfully",
+      message: "Product submitted for admin approval",
       data: product,
     });
 
   } catch (error: any) {
-    console.error(
-      "❌ addProduct error:",
-      error
-    );
+    console.error("❌ addProduct error:", error);
 
     if (
-      error.message?.includes(
-        "Approved active vendor"
-      ) ||
-      error.message?.includes(
-        "Vendor profile not found"
-      )
+      error.message?.includes("Approved active vendor") ||
+      error.message?.includes("Vendor profile not found")
     ) {
       return res.status(403).json({
         success: false,
-        message:
-          error.message,
+        message: error.message,
       });
     }
 
     return res.status(500).json({
       success: false,
       message:
-        error.message ||
-        "Failed to create product",
+        error.message || "Failed to create product",
     });
   }
 }
@@ -464,23 +298,19 @@ export async function editProduct(
 ) {
   try {
     const id = String(req.params.id);
-
-    const userId =
-      req.user?.userId;
+    const userId = req.user?.userId;
 
     if (!userId) {
       return res.status(401).json({
         success: false,
-        message:
-          "User ID missing from token",
+        message: "User ID missing from token",
       });
     }
 
     if (!id) {
       return res.status(400).json({
         success: false,
-        message:
-          "Product ID is required",
+        message: "Product ID is required",
       });
     }
 
@@ -491,183 +321,122 @@ export async function editProduct(
       stock,
       priceRange,
       categoryId,
-      images,	
+      images,
     } = req.body;
-
-    /**
-     * Build safe update data.
-     *
-     * vendorId is deliberately excluded.
-     */
 
     const updateData: any = {};
 
-    if (
-      name !== undefined
-    ) {
-      updateData.name =
-        name;
-    }
-
-    if (
-      price !== undefined
-    ) {
-      const numericPrice =
-        Number(price);
-
+    if (name !== undefined) {
       if (
-        Number.isNaN(
-          numericPrice
-        )
+        typeof name !== "string" ||
+        name.trim() === ""
       ) {
         return res.status(400).json({
           success: false,
-          message:
-            "Invalid price",
+          message: "Invalid product name",
         });
       }
 
-      updateData.price =
-        numericPrice;
+      updateData.name = name.trim();
     }
 
-    if (
-      description !== undefined
-    ) {
-      updateData.description =
-        description;
-    }
-
-    if (
-      stock !== undefined
-    ) {
-      const numericStock =
-        Number(stock);
+    if (price !== undefined) {
+      const numericPrice = Number(price);
 
       if (
-        Number.isNaN(
-          numericStock
-        )
+        !Number.isFinite(numericPrice) ||
+        numericPrice < 0
       ) {
         return res.status(400).json({
           success: false,
-          message:
-            "Invalid stock",
+          message: "Invalid price",
         });
       }
 
-      updateData.stock =
-        numericStock;
+      updateData.price = numericPrice;
     }
 
-    if (
-      priceRange !== undefined
-    ) {
-      updateData.priceRange =
-        priceRange;
+    if (description !== undefined) {
+      updateData.description = description;
     }
 
-    /**
-     * Allow category to be updated.
-     */
+    if (stock !== undefined) {
+      const numericStock = Number(stock);
 
-    if (
-      categoryId !== undefined
-    ) {
-      updateData.categoryId =
-        categoryId || null;
-    }
-    /**
- * Handle product image updates.
- */
-   if (images !== undefined) {
-     if (!Array.isArray(images)) {
-       return res.status(400).json({
-         success: false,
-         message: "Invalid images format",
-       });
-     }
-
-     updateData.images = images.map((image: any) => ({
-       url:
-         typeof image === "string"
-           ? image
-           : image.url,
-       altText:
-         typeof image === "string"
-           ? null
-           : image.altText ?? null,
-       }));
-     }
-       /**
-     * IMPORTANT:
-     *
-     * Do not accept vendorId from
-     * frontend.
-     */
-
-    delete updateData.vendorId;
-
-    console.log(
-      "🔐 Updating product:",
-      {
-        productId: id,
-        userId,
+      if (
+        !Number.isInteger(numericStock) ||
+        numericStock < 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid stock",
+        });
       }
+
+      updateData.stock = numericStock;
+    }
+
+    if (priceRange !== undefined) {
+      updateData.priceRange = priceRange;
+    }
+
+    if (categoryId !== undefined) {
+      updateData.categoryId = categoryId || null;
+    }
+
+    if (images !== undefined) {
+      if (!Array.isArray(images)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid images format",
+        });
+      }
+
+      updateData.images = images.map((image: any) => ({
+        url:
+          typeof image === "string"
+            ? image
+            : image.url,
+        altText:
+          typeof image === "string"
+            ? null
+            : image.altText ?? null,
+      }));
+    }
+
+    const updated = await updateProduct(
+      id,
+      updateData,
+      userId
     );
-
-    /**
-     * Service checks ownership.
-     */
-
-    const updated =
-      await updateProduct(
-        id,
-        updateData,
-        userId
-      );
 
     return res.status(200).json({
       success: true,
-      message:
-        "Product updated successfully",
+      message: "Product updated successfully",
       data: updated,
     });
 
   } catch (error: any) {
-    console.error(
-      "❌ editProduct error:",
-      error
-    );
+    console.error("❌ editProduct error:", error);
 
-    if (
-      error.message ===
-      "Product not found"
-    ) {
+    if (error.message === "Product not found") {
       return res.status(404).json({
         success: false,
-        message:
-          "Product not found",
+        message: "Product not found",
       });
     }
 
-    if (
-      error.message?.includes(
-        "not authorized"
-      )
-    ) {
+    if (error.message?.includes("not authorized")) {
       return res.status(403).json({
         success: false,
-        message:
-          error.message,
+        message: error.message,
       });
     }
 
     return res.status(500).json({
       success: false,
       message:
-        error.message ||
-        "Failed to update product",
+        error.message || "Failed to update product",
     });
   }
 }
@@ -683,92 +452,61 @@ export async function removeProduct(
 ) {
   try {
     const id = String(req.params.id);
-
-    const userId =
-      req.user?.userId;
+    const userId = req.user?.userId;
 
     if (!userId) {
       return res.status(401).json({
         success: false,
-        message:
-          "User ID missing from token",
+        message: "User ID missing from token",
       });
     }
 
     if (!id) {
       return res.status(400).json({
         success: false,
-        message:
-          "Product ID is required",
+        message: "Product ID is required",
       });
     }
 
-    console.log(
-      "🔐 Deleting product:",
-      {
-        productId: id,
-        userId,
-      }
+    const deleted = await deleteProduct(
+      id,
+      userId
     );
-
-    /**
-     * Service checks ownership.
-     */
-
-    const deleted =
-      await deleteProduct(
-        id,
-        userId
-      );
 
     return res.status(200).json({
       success: true,
-      message:
-        "Product deleted successfully",
+      message: "Product deleted successfully",
       data: deleted,
     });
 
   } catch (error: any) {
-    console.error(
-      "❌ removeProduct error:",
-      error
-    );
+    console.error("❌ removeProduct error:", error);
 
-    if (
-      error.message ===
-      "Product not found"
-    ) {
+    if (error.message === "Product not found") {
       return res.status(404).json({
         success: false,
-        message:
-          "Product not found",
+        message: "Product not found",
       });
     }
 
-    if (
-      error.message?.includes(
-        "not authorized"
-      )
-    ) {
+    if (error.message?.includes("not authorized")) {
       return res.status(403).json({
         success: false,
-        message:
-          error.message,
+        message: error.message,
       });
     }
 
     return res.status(500).json({
       success: false,
       message:
-        error.message ||
-        "Failed to delete product",
+        error.message || "Failed to delete product",
     });
   }
 }
 
 
 /* =====================================================
-   CHECK STOCK
+   CHECK PRODUCT STOCK
 ===================================================== */
 
 export async function getStock(
@@ -781,13 +519,11 @@ export async function getStock(
     if (!id) {
       return res.status(400).json({
         success: false,
-        message:
-          "Product ID is required",
+        message: "Product ID is required",
       });
     }
 
-    const stock =
-      await checkStock(id);
+    const stock = await checkStock(id);
 
     return res.status(200).json({
       success: true,
@@ -796,28 +532,252 @@ export async function getStock(
     });
 
   } catch (error: any) {
-    console.error(
-      "getStock error:",
-      error
-    );
+    console.error("❌ getStock error:", error);
 
-    if (
-      error.message ===
-      "Product not found"
-    ) {
+    if (error.message === "Product not found") {
       return res.status(404).json({
         success: false,
-        message:
-          "Product not found",
+        message: "Product not found",
       });
     }
 
     return res.status(500).json({
       success: false,
       message:
-        error.message ||
-        "Failed to check stock",
+        error.message || "Failed to check stock",
     });
   }
 }
 
+
+/* =====================================================
+   ADMIN: GET PENDING PRODUCTS
+===================================================== */
+
+export async function getPendingProducts(
+  _req: AuthenticatedRequest,
+  res: Response
+) {
+  try {
+    const products = await listPendingProducts();
+
+    return res.status(200).json({
+      success: true,
+      count: products.length,
+      data: products,
+    });
+
+  } catch (error: any) {
+    console.error(
+      "❌ getPendingProducts error:",
+      error
+    );
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch pending products",
+    });
+  }
+}
+
+
+/* =====================================================
+   ADMIN: APPROVE PRODUCT
+===================================================== */
+
+export async function approveProduct(
+  req: AuthenticatedRequest,
+  res: Response
+) {
+  try {
+    const productId = String(req.params.id);
+    const adminId = req.user?.userId;
+
+    if (!adminId) {
+      return res.status(401).json({
+        success: false,
+        message: "Admin ID missing from token",
+      });
+    }
+
+    const result = await reviewProduct(
+      productId,
+      adminId,
+      ProductReviewAction.APPROVED
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Product approved successfully",
+      data: result,
+    });
+
+  } catch (error: any) {
+    console.error("❌ approveProduct error:", error);
+
+    if (error.message === "Product not found") {
+      return res.status(404).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    if (
+      error.message?.includes("Only pending products")
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to approve product",
+    });
+  }
+}
+
+
+/* =====================================================
+   ADMIN: REJECT PRODUCT
+===================================================== */
+
+export async function rejectProduct(
+  req: AuthenticatedRequest,
+  res: Response
+) {
+  try {
+    const productId = String(req.params.id);
+    const adminId = req.user?.userId;
+    const { reason } = req.body;
+
+    if (!adminId) {
+      return res.status(401).json({
+        success: false,
+        message: "Admin ID missing from token",
+      });
+    }
+
+    if (
+      typeof reason !== "string" ||
+      reason.trim() === ""
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Rejection reason is required",
+      });
+    }
+
+    const result = await reviewProduct(
+      productId,
+      adminId,
+      ProductReviewAction.REJECTED,
+      reason
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Product rejected",
+      data: result,
+    });
+
+  } catch (error: any) {
+    console.error("❌ rejectProduct error:", error);
+
+    if (error.message === "Product not found") {
+      return res.status(404).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    if (
+      error.message?.includes("Only pending products")
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to reject product",
+    });
+  }
+}
+
+
+/* =====================================================
+   ADMIN: REQUEST PRODUCT CHANGES
+===================================================== */
+
+export async function requestProductChanges(
+  req: AuthenticatedRequest,
+  res: Response
+) {
+  try {
+    const productId = String(req.params.id);
+    const adminId = req.user?.userId;
+    const { reason } = req.body;
+
+    if (!adminId) {
+      return res.status(401).json({
+        success: false,
+        message: "Admin ID missing from token",
+      });
+    }
+
+    if (
+      typeof reason !== "string" ||
+      reason.trim() === ""
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please explain which changes are required",
+      });
+    }
+
+    const result = await reviewProduct(
+      productId,
+      adminId,
+      ProductReviewAction.CHANGES_REQUESTED,
+      reason
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Changes requested successfully",
+      data: result,
+    });
+
+  } catch (error: any) {
+    console.error(
+      "❌ requestProductChanges error:",
+      error
+    );
+
+    if (error.message === "Product not found") {
+      return res.status(404).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    if (
+      error.message?.includes("Only pending products")
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message:
+        error.message || "Failed to request product changes",
+    });
+  }
+}

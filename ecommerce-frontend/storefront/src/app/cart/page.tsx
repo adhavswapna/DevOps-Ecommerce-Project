@@ -110,7 +110,7 @@ export default function CartPage() {
                     text-lg
                     "
                   >
-                    {item.product?.name ||
+                    {item.name ||
                       "Product"}
                   </h2>
 

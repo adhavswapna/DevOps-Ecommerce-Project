@@ -56,3 +56,121 @@ export async function banUser(req: Request, res: Response) {
   res.json({ message: "User banned event sent ✅", event });
 }
 
+
+// ==========================================
+// PRODUCT APPROVAL WORKFLOW PROXY
+// ==========================================
+
+const PRODUCT_SERVICE_URL =
+  process.env.PRODUCT_SERVICE_URL ||
+  "http://localhost:3003/products";
+
+async function proxyProductRequest(
+  req: Request,
+  res: Response,
+  path: string,
+  method: "GET" | "PATCH"
+) {
+  try {
+    const authorization = req.header("Authorization");
+
+    const headers: Record<string, string> = {};
+
+    if (authorization) {
+      headers.Authorization = authorization;
+    }
+
+    const options: RequestInit = {
+      method,
+      headers,
+    };
+
+    if (method === "PATCH") {
+      headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(req.body ?? {});
+    }
+
+    const upstreamResponse = await fetch(
+      `${PRODUCT_SERVICE_URL.replace(/\/+$/, "")}${path}`,
+      options
+    );
+
+    const responseText = await upstreamResponse.text();
+
+    let responseData: unknown = responseText;
+
+    try {
+      responseData = responseText
+        ? JSON.parse(responseText)
+        : {};
+    } catch {
+      // Keep the original response text if it is not JSON.
+    }
+
+    return res.status(upstreamResponse.status).send(responseData);
+  } catch (error) {
+    console.error("Product Service proxy error:", error);
+
+    return res.status(502).json({
+      success: false,
+      message: "Unable to communicate with Product Service",
+    });
+  }
+}
+
+function getProductId(req: Request): string {
+  const id = req.params.id;
+  return Array.isArray(id) ? (id[0] ?? "") : id;
+}
+
+// GET /admin/products/pending
+export async function getPendingProducts(
+  req: Request,
+  res: Response
+) {
+  return proxyProductRequest(
+    req,
+    res,
+    "/admin/pending",
+    "GET"
+  );
+}
+
+// PATCH /admin/products/:id/approve
+export async function approveProduct(
+  req: Request,
+  res: Response
+) {
+  return proxyProductRequest(
+    req,
+    res,
+    `/admin/${encodeURIComponent(getProductId(req))}/approve`,
+    "PATCH"
+  );
+}
+
+// PATCH /admin/products/:id/reject
+export async function rejectProduct(
+  req: Request,
+  res: Response
+) {
+  return proxyProductRequest(
+    req,
+    res,
+    `/admin/${encodeURIComponent(getProductId(req))}/reject`,
+    "PATCH"
+  );
+}
+
+// PATCH /admin/products/:id/request-changes
+export async function requestProductChanges(
+  req: Request,
+  res: Response
+) {
+  return proxyProductRequest(
+    req,
+    res,
+    `/admin/${encodeURIComponent(getProductId(req))}/request-changes`,
+    "PATCH"
+  );
+}

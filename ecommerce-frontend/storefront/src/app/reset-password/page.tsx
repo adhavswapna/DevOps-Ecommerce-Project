@@ -1,12 +1,12 @@
 "use client";
 
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+
 import ResetPasswordForm from "../../components/auth/ResetPasswordForm";
 import AuthLayout from "../../components/auth/AuthLayout";
 
-// Get the token from query params
-import { useSearchParams } from "next/navigation";
-
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token") || "";
 
@@ -17,3 +17,16 @@ export default function ResetPasswordPage() {
   );
 }
 
+export default function ResetPasswordPage() {
+  return (
+    <Suspense
+      fallback={
+        <AuthLayout title="Reset Password">
+          <p className="text-center">Loading reset form...</p>
+        </AuthLayout>
+      }
+    >
+      <ResetPasswordContent />
+    </Suspense>
+  );
+}

@@ -76,7 +76,23 @@ export default function Products() {
   };
 
   useEffect(() => {
-    load();
+    const handleProductNotification = () => {
+      void load();
+    };
+
+    window.addEventListener(
+      "product-notification",
+      handleProductNotification
+    );
+
+    void load();
+
+    return () => {
+      window.removeEventListener(
+        "product-notification",
+        handleProductNotification
+      );
+    };
   }, []);
 
   // =========================
@@ -836,6 +852,83 @@ export default function Products() {
             >
               {p.name}
             </h3>
+
+            {/* ADMIN APPROVAL STATUS */}
+
+            <div
+              style={{
+                display: "inline-block",
+                marginTop: "8px",
+                marginBottom: "10px",
+                padding: "6px 12px",
+                borderRadius: "20px",
+                fontSize: "13px",
+                fontWeight: "bold",
+                color:
+                  p.status === "APPROVED"
+                    ? "#166534"
+                    : p.status === "REJECTED"
+                      ? "#991b1b"
+                      : p.status === "CHANGES_REQUESTED"
+                        ? "#92400e"
+                        : "#1e40af",
+                background:
+                  p.status === "APPROVED"
+                    ? "#dcfce7"
+                    : p.status === "REJECTED"
+                      ? "#fee2e2"
+                      : p.status === "CHANGES_REQUESTED"
+                        ? "#fef3c7"
+                        : "#dbeafe",
+              }}
+            >
+              Status: {(p.status || "PENDING").replaceAll("_", " ")}
+            </div>
+
+            {/* LATEST ADMIN REVIEW */}
+
+            {p.reviews?.[0] && (
+              <div
+                style={{
+                  marginTop: "8px",
+                  marginBottom: "12px",
+                  padding: "12px",
+                  background: "#f9fafb",
+                  border: "1px solid #e5e7eb",
+                  borderRadius: "6px",
+                }}
+              >
+                <p
+                  style={{
+                    fontWeight: "bold",
+                    marginBottom: "5px",
+                  }}
+                >
+                  Latest admin decision:{" "}
+                  {String(p.reviews[0].action || "").replaceAll("_", " ")}
+                </p>
+
+                {p.reviews[0].reason && (
+                  <p
+                    style={{
+                      color: "#b91c1c",
+                      margin: 0,
+                    }}
+                  >
+                    Feedback: {p.reviews[0].reason}
+                  </p>
+                )}
+
+                {p.reviews[0].createdAt && (
+                  <small style={{ color: "#6b7280" }}>
+                    Reviewed:{" "}
+                    {new Date(
+                      p.reviews[0].createdAt
+                    ).toLocaleString()}
+                  </small>
+                )}
+              </div>
+            )}
 
             {/* CATEGORY */}
 

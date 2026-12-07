@@ -19,3 +19,4 @@ data:
   JWT_EXPIRES_IN: {{ .Values.config.jwtExpiresIn | quote }}
   FRONTEND_URL: {{ .Values.config.frontendUrl | quote }}
   VENDOR_FRONTEND_URL: {{ .Values.config.vendorFrontendUrl | quote }}
+  ADMIN_FRONTEND_URL: {{ .Values.config.adminFrontendUrl | quote }}

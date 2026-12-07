@@ -1,4 +1,17 @@
+import {
+  ProductStatus,
+  ProductReviewAction,
+} from "@prisma/client";
+
 import { prisma } from "../db/prisma/prisma";
+
+import {
+  publishProductSubmitted,
+  publishProductResubmitted,
+  publishProductApproved,
+  publishProductRejected,
+  publishProductChangesRequested,
+} from "../kafka/product.producer";
 
 /**
  * =========================================================
@@ -18,47 +31,36 @@ const VENDOR_SERVICE_URL =
 
 async function getCurrentVendor(userId: string) {
   try {
-    console.log(
-      "🔎 Finding vendor for userId:",
-      userId
-    );
+    console.log("🔎 Finding vendor for userId:", userId);
 
     if (!userId || userId.trim() === "") {
-      throw new Error(
-        "User ID is required"
-      );
+      throw new Error("User ID is required");
+    }
+
+    const internalServiceKey = process.env.INTERNAL_SERVICE_KEY;
+
+    if (!internalServiceKey) {
+      throw new Error("INTERNAL_SERVICE_KEY is not configured");
     }
 
     const url =
-      `${VENDOR_SERVICE_URL}/user/${encodeURIComponent(
-        userId
-      )}`;
+      `${VENDOR_SERVICE_URL}/user/${encodeURIComponent(userId)}`;
 
-    console.log(
-      "➡️ Calling Vendor Service:",
-      url
-    );
+    console.log("➡️ Calling Vendor Service:", url);
 
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      headers: {
+        "x-internal-service-key": internalServiceKey,
+      },
+    });
 
-    console.log(
-      "➡️ Vendor Service status:",
-      response.status
-    );
+    console.log("➡️ Vendor Service status:", response.status);
 
-    const responseText =
-      await response.text();
-
-    console.log(
-      "➡️ Vendor Service raw response:",
-      responseText
-    );
+    const responseText = await response.text();
 
     if (!response.ok) {
       if (response.status === 404) {
-        throw new Error(
-          "Vendor profile not found for this user"
-        );
+        throw new Error("Vendor profile not found for this user");
       }
 
       throw new Error(
@@ -69,25 +71,19 @@ async function getCurrentVendor(userId: string) {
     let vendorResponse: any;
 
     try {
-      vendorResponse =
-        JSON.parse(responseText);
+      vendorResponse = JSON.parse(responseText);
     } catch {
-      throw new Error(
-        "Vendor Service returned invalid JSON"
-      );
+      throw new Error("Vendor Service returned invalid JSON");
     }
 
     if (
       !vendorResponse ||
       vendorResponse.success !== true
     ) {
-      throw new Error(
-        "Invalid Vendor Service response"
-      );
+      throw new Error("Invalid Vendor Service response");
     }
 
-    const vendors =
-      vendorResponse.data;
+    const vendors = vendorResponse.data;
 
     if (!Array.isArray(vendors)) {
       throw new Error(
@@ -95,16 +91,11 @@ async function getCurrentVendor(userId: string) {
       );
     }
 
-    /**
-     * Find ONLY approved + active vendor.
-     */
-
-    const vendor =
-      vendors.find(
-        (item: any) =>
-          item.status === "APPROVED" &&
-          item.isActive === true
-      );
+    const vendor = vendors.find(
+      (item: any) =>
+        item.status === "APPROVED" &&
+        item.isActive === true
+    );
 
     if (!vendor) {
       throw new Error(
@@ -112,20 +103,16 @@ async function getCurrentVendor(userId: string) {
       );
     }
 
-    console.log(
-      "✅ Selected vendor:",
-      {
-        id: vendor.id,
-        name: vendor.name,
-        email: vendor.email,
-        userId: vendor.userId,
-        status: vendor.status,
-        isActive: vendor.isActive,
-      }
-    );
+    console.log("✅ Selected vendor:", {
+      id: vendor.id,
+      name: vendor.name,
+      email: vendor.email,
+      userId: vendor.userId,
+      status: vendor.status,
+      isActive: vendor.isActive,
+    });
 
     return vendor;
-
   } catch (error) {
     console.error(
       "❌ Error finding current vendor:",
@@ -136,105 +123,105 @@ async function getCurrentVendor(userId: string) {
   }
 }
 
+/**
+ * =========================================================
+ * GET VENDOR USER ID BY VENDOR ID
+ * INTERNAL VENDOR SERVICE LOOKUP
+ * =========================================================
+ */
+
+async function getVendorUserIdByVendorId(
+  vendorId: string
+): Promise<string> {
+  const internalServiceKey = process.env.INTERNAL_SERVICE_KEY;
+
+  if (!internalServiceKey) {
+    throw new Error("INTERNAL_SERVICE_KEY is not configured");
+  }
+
+  const url =
+    `${VENDOR_SERVICE_URL}/internal/${encodeURIComponent(vendorId)}`;
+
+  const response = await fetch(url, {
+    headers: {
+      "x-internal-service-key": internalServiceKey,
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `Vendor lookup failed with status ${response.status}`
+    );
+  }
+
+  const result = await response.json() as any;
+
+  if (
+    result?.success !== true ||
+    !result?.data?.userId
+  ) {
+    throw new Error("Vendor lookup did not return a userId");
+  }
+
+  return result.data.userId;
+}
 
 /**
  * =========================================================
  * LIST PRODUCTS FOR CURRENT VENDOR
  * =========================================================
+ *
+ * Vendors can see ALL their products:
+ *
+ * PENDING
+ * APPROVED
+ * REJECTED
+ * CHANGES_REQUESTED
+ *
+ * This allows vendors to track product review status.
  */
 
-export async function listVendorProducts(
-  userId: string
-) {
+export async function listVendorProducts(userId: string) {
   try {
-    console.log(
-      "=============================================="
-    );
+    console.log("==============================================");
+    console.log("🔐 LIST VENDOR PRODUCTS");
+    console.log("🔑 JWT userId:", userId);
 
-    console.log(
-      "🔐 LIST VENDOR PRODUCTS"
-    );
+    const vendor = await getCurrentVendor(userId);
 
-    console.log(
-      "🔑 JWT userId:",
-      userId
-    );
+    const vendorId = vendor.id;
 
-    /**
-     * Get approved + active vendor.
-     */
+    console.log("🔥 Using vendorId:", vendorId);
 
-    const vendor =
-      await getCurrentVendor(userId);
+    const products = await prisma.product.findMany({
+      where: {
+        vendorId,
+      },
 
-    /**
-     * Product.vendorId stores Vendor.id.
-     *
-     * NEVER use userId directly.
-     */
-
-    const vendorId =
-      vendor.id;
-
-    console.log(
-      "🔥 Using vendorId:",
-      vendorId
-    );
-
-    /**
-     * Fetch ONLY products belonging
-     * to this vendor.
-     */
-
-    const products =
-      await prisma.product.findMany({
-        where: {
-          vendorId: vendorId,
+      include: {
+        images: true,
+        category: true,
+        reviews: {
+          orderBy: {
+            createdAt: "desc",
+          },
         },
+      },
 
-        include: {
-          images: true,
-          category: true,
-        },
-
-        orderBy: {
-          createdAt: "desc",
-        },
-      });
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
 
     console.log(
       `✅ Found ${products.length} products for vendor ${vendorId}`
     );
 
-    console.log(
-      "🔥 Product result:"
+    const invalidProducts = products.filter(
+      (product) => product.vendorId !== vendorId
     );
 
-    console.log(
-      products.map(
-        (product) => ({
-          id: product.id,
-          vendorId: product.vendorId,
-          name: product.name,
-          categoryId: product.categoryId,
-          category: product.category?.name ?? null,
-        })
-      )
-    );
-
-    /**
-     * Extra ownership validation.
-     */
-
-    const invalidProducts =
-      products.filter(
-        (product) =>
-          product.vendorId !== vendorId
-      );
-
-    if (
-      invalidProducts.length > 0
-    ) {
+    if (invalidProducts.length > 0) {
       console.error(
         "🚨 SECURITY ERROR: Products from another vendor detected!"
       );
@@ -244,12 +231,9 @@ export async function listVendorProducts(
       );
     }
 
-    console.log(
-      "=============================================="
-    );
+    console.log("==============================================");
 
     return products;
-
   } catch (error) {
     console.error(
       "❌ Error listing vendor products:",
@@ -260,11 +244,14 @@ export async function listVendorProducts(
   }
 }
 
-
 /**
  * =========================================================
  * CREATE PRODUCT
  * =========================================================
+ *
+ * Every newly submitted product starts as PENDING.
+ *
+ * Frontend cannot choose its own approval status.
  */
 
 export async function createProduct(
@@ -272,51 +259,50 @@ export async function createProduct(
   userId: string
 ) {
   try {
-    /**
-     * Get approved + active vendor.
-     */
-
-    const vendor =
-      await getCurrentVendor(userId);
+    const vendor = await getCurrentVendor(userId);
 
     /**
-     * NEVER trust vendorId from frontend.
+     * Never trust vendorId or status from frontend.
      */
 
     const {
       vendorId: _ignoredVendorId,
+      status: _ignoredStatus,
       ...safeData
     } = data;
 
-    /**
-     * Create product using the vendor
-     * determined from authenticated user.
-     */
+    const product = await prisma.product.create({
+      data: {
+        ...safeData,
 
-    const product =
-      await prisma.product.create({
-        data: {
-          ...safeData,
-          vendorId: vendor.id,
-        },
+        vendorId: vendor.id,
 
-        include: {
-          images: true,
-          category: true,
-        },
-      });
+        status: ProductStatus.PENDING,
+      },
 
-    console.log(
-      "✅ Product created:",
-      {
-        id: product.id,
-        vendorId: product.vendorId,
-        categoryId: product.categoryId,
-      }
-    );
+      include: {
+        images: true,
+        category: true,
+        reviews: true,
+      },
+    });
+
+    console.log("✅ Product submitted for admin approval:", {
+      id: product.id,
+      vendorId: product.vendorId,
+      status: product.status,
+    });
+
+    await publishProductSubmitted({
+      productId: product.id,
+      productName: product.name,
+      vendorId: vendor.id,
+      userId,
+      status: "PENDING",
+      occurredAt: new Date().toISOString(),
+    });
 
     return product;
-
   } catch (error) {
     console.error(
       "❌ Error creating product:",
@@ -327,40 +313,39 @@ export async function createProduct(
   }
 }
 
-
 /**
  * =========================================================
- * GET PRODUCT BY ID
+ * GET APPROVED PRODUCT BY ID
  * =========================================================
+ *
+ * This function is used by the public storefront.
+ *
+ * Customers cannot access pending, rejected,
+ * or changes-requested products.
  */
 
-export async function getProductById(
-  productId: string
-) {
+export async function getProductById(productId: string) {
   try {
-    const product =
-      await prisma.product.findUnique({
-        where: {
-          id: productId,
-        },
+    const product = await prisma.product.findFirst({
+      where: {
+        id: productId,
+        status: ProductStatus.APPROVED,
+      },
 
-        include: {
-          images: true,
-          category: true,
-        },
-      });
+      include: {
+        images: true,
+        category: true,
+      },
+    });
 
     if (!product) {
-      throw new Error(
-        "Product not found"
-      );
+      throw new Error("Product not found");
     }
 
     return product;
-
   } catch (error) {
     console.error(
-      "❌ Error getting product:",
+      "❌ Error getting approved product:",
       error
     );
 
@@ -368,11 +353,22 @@ export async function getProductById(
   }
 }
 
-
 /**
  * =========================================================
  * UPDATE PRODUCT
  * =========================================================
+ *
+ * Vendor can update only their own products.
+ *
+ * When product details or images change:
+ *
+ * REJECTED         -> PENDING
+ * CHANGES_REQUESTED -> PENDING
+ * APPROVED         -> PENDING
+ *
+ * Stock-only updates do not trigger reapproval.
+ *
+ * Vendor cannot change product status directly.
  */
 
 export async function updateProduct(
@@ -381,94 +377,139 @@ export async function updateProduct(
   userId: string
 ) {
   try {
-    /**
-     * Get current approved + active vendor.
-     */
+    const vendor = await getCurrentVendor(userId);
 
-    const vendor =
-      await getCurrentVendor(userId);
-
-    /**
-     * Find existing product.
-     */
-
-    const existing =
-      await prisma.product.findUnique({
-        where: {
-          id: productId,
-        },
-      });
+    const existing = await prisma.product.findUnique({
+      where: {
+        id: productId,
+      },
+    });
 
     if (!existing) {
-      throw new Error(
-        "Product not found"
-      );
+      throw new Error("Product not found");
     }
 
     /**
-     * Verify ownership.
+     * Verify product ownership.
      */
 
-    if (
-      existing.vendorId !== vendor.id
-    ) {
+    if (existing.vendorId !== vendor.id) {
       throw new Error(
         "You are not authorized to update this product"
       );
     }
 
     /**
-     * NEVER allow frontend to change vendorId.
+     * Never allow frontend to change vendorId or status.
      */
 
     const {
       vendorId: _ignoredVendorId,
-      images,	
+      status: _ignoredStatus,
+      images,
       ...safeData
     } = data;
 
     /**
-     * Update product.
+     * Determine whether product details changed.
      */
 
-    const product =
-      await prisma.product.update({
-        where: {
-          id: productId,
-        },
+    const detailFields = [
+      "name",
+      "price",
+      "description",
+      "priceRange",
+      "categoryId",
+    ];
 
-        data: {
-          ...safeData,
-          vendorId: vendor.id,
-
-          ...(Array.isArray(images)
-    	    ? {
-                images: {
-                  deleteMany: {},
-                  create: images,
-             },
-            }
-          : {}),
-	
-        },
-
-        include: {
-          images: true,
-          category: true,
-        },
-      });
-
-    console.log(
-      "✅ Product updated:",
-      {
-        id: product.id,
-        vendorId: product.vendorId,
-        categoryId: product.categoryId,
-      }
+    const detailsChanged = detailFields.some(
+      (field) =>
+        Object.prototype.hasOwnProperty.call(
+          safeData,
+          field
+        )
     );
 
-    return product;
+    const imagesChanged = Array.isArray(images);
 
+    const requiresApproval =
+      detailsChanged || imagesChanged;
+
+    /**
+     * Prepare update data.
+     */
+
+    const updateData: any = {
+      ...safeData,
+    };
+
+    /**
+     * Product detail changes require admin approval again.
+     */
+
+    if (requiresApproval) {
+      updateData.status = ProductStatus.PENDING;
+    }
+
+    /**
+     * Update images when supplied.
+     */
+
+    if (imagesChanged) {
+      updateData.images = {
+        deleteMany: {},
+
+        create: images.map((image: any) => ({
+          url:
+            typeof image === "string"
+              ? image
+              : image.url,
+
+          altText:
+            typeof image === "string"
+              ? null
+              : image.altText ?? null,
+        })),
+      };
+    }
+
+    const product = await prisma.product.update({
+      where: {
+        id: productId,
+      },
+
+      data: updateData,
+
+      include: {
+        images: true,
+        category: true,
+        reviews: {
+          orderBy: {
+            createdAt: "desc",
+          },
+        },
+      },
+    });
+
+    console.log("✅ Product updated:", {
+      id: product.id,
+      vendorId: product.vendorId,
+      status: product.status,
+      requiresApproval,
+    });
+
+    if (requiresApproval) {
+      await publishProductResubmitted({
+        productId: product.id,
+        productName: product.name,
+        vendorId: vendor.id,
+        userId,
+        status: "PENDING",
+        occurredAt: new Date().toISOString(),
+      });
+    }
+
+    return product;
   } catch (error) {
     console.error(
       "❌ Error updating product:",
@@ -478,7 +519,6 @@ export async function updateProduct(
     throw error;
   }
 }
-
 
 /**
  * =========================================================
@@ -491,45 +531,23 @@ export async function deleteProduct(
   userId: string
 ) {
   try {
-    /**
-     * Get approved + active vendor.
-     */
+    const vendor = await getCurrentVendor(userId);
 
-    const vendor =
-      await getCurrentVendor(userId);
-
-    /**
-     * Find product.
-     */
-
-    const existing =
-      await prisma.product.findUnique({
-        where: {
-          id: productId,
-        },
-      });
+    const existing = await prisma.product.findUnique({
+      where: {
+        id: productId,
+      },
+    });
 
     if (!existing) {
-      throw new Error(
-        "Product not found"
-      );
+      throw new Error("Product not found");
     }
 
-    /**
-     * Verify ownership.
-     */
-
-    if (
-      existing.vendorId !== vendor.id
-    ) {
+    if (existing.vendorId !== vendor.id) {
       throw new Error(
         "You are not authorized to delete this product"
       );
     }
-
-    /**
-     * Delete product.
-     */
 
     await prisma.product.delete({
       where: {
@@ -537,20 +555,15 @@ export async function deleteProduct(
       },
     });
 
-    console.log(
-      "✅ Product deleted:",
-      {
-        productId,
-        vendorId: vendor.id,
-      }
-    );
+    console.log("✅ Product deleted:", {
+      productId,
+      vendorId: vendor.id,
+    });
 
     return {
       success: true,
-      message:
-        "Product deleted successfully",
+      message: "Product deleted successfully",
     };
-
   } catch (error) {
     console.error(
       "❌ Error deleting product:",
@@ -561,58 +574,31 @@ export async function deleteProduct(
   }
 }
 
-
 /**
  * =========================================================
- * LIST ALL PRODUCTS / FILTER BY CATEGORY
+ * LIST APPROVED PRODUCTS
  * =========================================================
  *
- * Public storefront product listing.
+ * Public storefront listing.
  *
- * GET /products
- *     ↓
- * All products
- *
- * GET /products?category=Electronics
- *     ↓
- * Only Electronics products
- *
- * GET /products?category=Fashion
- *     ↓
- * Only Fashion products
- *
- * GET /products?category=Home
- *     ↓
- * Only Home products
- *
- * GET /products?category=Beauty
- *     ↓
- * Only Beauty products
- *
- * Filtering is done through the Prisma
- * Product -> Category relation.
+ * Customers can see ONLY APPROVED products.
  */
 
-export async function listProducts(
-  category?: string
-) {
+export async function listProducts(category?: string) {
   try {
-    console.log(
-      "=============================================="
-    );
-
-    console.log(
-      "🛍️ LIST PRODUCTS"
-    );
+    console.log("==============================================");
+    console.log("🛍️ LIST APPROVED PRODUCTS");
 
     console.log(
       "🏷️ Category filter:",
       category || "ALL"
     );
 
-    const products =
-      await prisma.product.findMany({
-        where: category
+    const products = await prisma.product.findMany({
+      where: {
+        status: ProductStatus.APPROVED,
+
+        ...(category
           ? {
               category: {
                 name: {
@@ -621,44 +607,26 @@ export async function listProducts(
                 },
               },
             }
-          : undefined,
+          : {}),
+      },
 
-        include: {
-          images: true,
-          category: true,
-        },
+      include: {
+        images: true,
+        category: true,
+      },
 
-        orderBy: {
-          createdAt: "desc",
-        },
-      });
-
-    console.log(
-      `✅ Found ${products.length} products`
-    );
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
 
     console.log(
-      products.map(
-        (product) => ({
-          id: product.id,
-          name: product.name,
-          price: product.price,
-          stock: product.stock,
-          categoryId: product.categoryId,
-          category:
-            product.category?.name ?? null,
-          categorySlug:
-            product.category?.slug ?? null,
-        })
-      )
+      `✅ Found ${products.length} approved products`
     );
 
-    console.log(
-      "=============================================="
-    );
+    console.log("==============================================");
 
     return products;
-
   } catch (error) {
     console.error(
       "❌ Error listing products:",
@@ -669,53 +637,295 @@ export async function listProducts(
   }
 }
 
-
 /**
  * =========================================================
  * CHECK PRODUCT STOCK
  * =========================================================
+ *
+ * Stock is returned only for approved products.
  */
 
-export async function checkStock(
-  productId: string
-) {
+export async function checkStock(productId: string) {
   try {
     console.log(
       "🔎 Checking stock for product:",
       productId
     );
 
-    const product =
-      await prisma.product.findUnique({
-        where: {
-          id: productId,
-        },
+    const product = await prisma.product.findFirst({
+      where: {
+        id: productId,
+        status: ProductStatus.APPROVED,
+      },
 
-        select: {
-          id: true,
-          stock: true,
-        },
-      });
+      select: {
+        id: true,
+        stock: true,
+      },
+    });
 
     if (!product) {
-      throw new Error(
-        "Product not found"
-      );
+      throw new Error("Product not found");
     }
 
-    console.log(
-      "✅ Product stock:",
-      {
-        productId: product.id,
-        stock: product.stock,
-      }
-    );
+    console.log("✅ Product stock:", {
+      productId: product.id,
+      stock: product.stock,
+    });
 
     return product.stock;
-
   } catch (error) {
     console.error(
       "❌ Error checking product stock:",
+      error
+    );
+
+    throw error;
+  }
+}
+
+/**
+ * =========================================================
+ * ADMIN: LIST PENDING PRODUCTS
+ * =========================================================
+ *
+ * Admin dashboard uses this function to see
+ * products waiting for review.
+ */
+
+export async function listPendingProducts() {
+  try {
+    const products = await prisma.product.findMany({
+      where: {
+        status: ProductStatus.PENDING,
+      },
+
+      include: {
+        images: true,
+        category: true,
+        reviews: {
+          orderBy: {
+            createdAt: "desc",
+          },
+        },
+      },
+
+      orderBy: {
+        createdAt: "asc",
+      },
+    });
+
+    console.log(
+      `📋 Admin pending products: ${products.length}`
+    );
+
+    return products;
+  } catch (error) {
+    console.error(
+      "❌ Error listing pending products:",
+      error
+    );
+
+    throw error;
+  }
+}
+
+/**
+ * =========================================================
+ * ADMIN: APPROVE / REJECT / REQUEST CHANGES
+ * =========================================================
+ *
+ * Actions:
+ *
+ * APPROVED
+ * REJECTED
+ * CHANGES_REQUESTED
+ *
+ * Every decision is saved in ProductReview.
+ */
+
+export async function reviewProduct(
+  productId: string,
+  adminId: string,
+  action: ProductReviewAction,
+  reason?: string
+) {
+  try {
+    if (!adminId) {
+      throw new Error("Admin ID is required");
+    }
+
+    if (!productId) {
+      throw new Error("Product ID is required");
+    }
+
+    const validActions = [
+      ProductReviewAction.APPROVED,
+      ProductReviewAction.REJECTED,
+      ProductReviewAction.CHANGES_REQUESTED,
+    ];
+
+    if (!validActions.includes(action)) {
+      throw new Error("Invalid product review action");
+    }
+
+    /**
+     * Rejection and change requests require a reason.
+     */
+
+    if (
+      (
+        action === ProductReviewAction.REJECTED ||
+        action === ProductReviewAction.CHANGES_REQUESTED
+      ) &&
+      (!reason || reason.trim() === "")
+    ) {
+      throw new Error(
+        "A reason is required for rejection or requesting changes"
+      );
+    }
+
+    /**
+     * Only pending products can be reviewed.
+     */
+
+    const existing = await prisma.product.findUnique({
+      where: {
+        id: productId,
+      },
+    });
+
+    if (!existing) {
+      throw new Error("Product not found");
+    }
+
+    if (existing.status !== ProductStatus.PENDING) {
+      throw new Error(
+        "Only pending products can be reviewed"
+      );
+    }
+
+    /**
+     * Convert admin action to product status.
+     */
+
+    let newStatus: ProductStatus;
+
+    switch (action) {
+      case ProductReviewAction.APPROVED:
+        newStatus = ProductStatus.APPROVED;
+        break;
+
+      case ProductReviewAction.REJECTED:
+        newStatus = ProductStatus.REJECTED;
+        break;
+
+      case ProductReviewAction.CHANGES_REQUESTED:
+        newStatus = ProductStatus.CHANGES_REQUESTED;
+        break;
+
+      default:
+        throw new Error("Invalid product review action");
+    }
+
+    /**
+     * Update product and save review history together.
+     */
+
+    const result = await prisma.$transaction(
+      async (transaction) => {
+        const updatedProduct =
+          await transaction.product.update({
+            where: {
+              id: productId,
+            },
+
+            data: {
+              status: newStatus,
+            },
+
+            include: {
+              images: true,
+              category: true,
+            },
+          });
+
+        const review =
+          await transaction.productReview.create({
+            data: {
+              productId,
+              adminId,
+              action,
+              reason: reason?.trim() || null,
+            },
+          });
+
+        return {
+          product: updatedProduct,
+          review,
+        };
+      }
+    );
+
+    console.log("✅ Admin product review completed:", {
+      productId,
+      adminId,
+      action,
+      newStatus,
+    });
+
+    // Notification publishing must not undo a saved review.
+    try {
+      const userId = await getVendorUserIdByVendorId(
+        existing.vendorId
+      );
+
+      const eventBase = {
+        productId: result.product.id,
+        productName: result.product.name,
+        vendorId: existing.vendorId,
+        userId,
+        occurredAt: new Date().toISOString(),
+      };
+
+      switch (action) {
+        case ProductReviewAction.APPROVED:
+          await publishProductApproved({
+            ...eventBase,
+            status: "APPROVED",
+            adminId,
+          });
+          break;
+
+        case ProductReviewAction.REJECTED:
+          await publishProductRejected({
+            ...eventBase,
+            status: "REJECTED",
+            adminId,
+            reason: reason!.trim(),
+          });
+          break;
+
+        case ProductReviewAction.CHANGES_REQUESTED:
+          await publishProductChangesRequested({
+            ...eventBase,
+            status: "CHANGES_REQUESTED",
+            adminId,
+            reason: reason!.trim(),
+          });
+          break;
+      }
+    } catch (notificationError) {
+      console.error(
+        "❌ Product review saved, but vendor notification event failed:",
+        notificationError
+      );
+    }
+
+    return result;
+  } catch (error) {
+    console.error(
+      "❌ Error reviewing product:",
       error
     );
 

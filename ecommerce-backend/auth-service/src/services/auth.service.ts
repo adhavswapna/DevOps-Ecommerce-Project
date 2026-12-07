@@ -895,6 +895,9 @@ static async updateVendorStatus(
       user.role === Role.VENDOR
         ? process.env.VENDOR_FRONTEND_URL ||
           "http://localhost:5173"
+        : user.role === Role.ADMIN
+	? process.env.ADMIN_FRONTEND_URL ||
+          "http://localhost:5174"
         : process.env.FRONTEND_URL ||
           process.env.NEXT_PUBLIC_FRONTEND_URL ||
           "http://localhost:3000";	

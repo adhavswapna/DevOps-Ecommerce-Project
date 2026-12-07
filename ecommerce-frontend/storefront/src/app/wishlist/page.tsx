@@ -15,7 +15,7 @@ export default function WishlistPage() {
     loading,
     fetchWishlist,
     removeItem,
-    clearAll,
+    clear,
   } = useWishlist();
 
   const addItem = useCartStore((state) => state.addItem);
@@ -53,7 +53,7 @@ export default function WishlistPage() {
 
   const handleClearWishlist = async () => {
     try {
-      await clearAll();
+      clear();
       toast.success("Wishlist cleared");
     } catch (error) {
       toast.error("Failed to clear wishlist");

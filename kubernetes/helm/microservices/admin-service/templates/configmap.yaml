@@ -8,6 +8,7 @@ metadata:
 data:
   NODE_ENV: {{ .Values.env.NODE_ENV | quote }}
   PORT: {{ .Values.env.PORT | quote }}
+  PRODUCT_SERVICE_URL: {{ .Values.env.PRODUCT_SERVICE_URL | quote }}
 
   KAFKA_BROKER: {{ .Values.env.KAFKA_BROKER | quote }}
   KAFKA_CLIENT_ID: {{ .Values.env.KAFKA_CLIENT_ID | quote }}

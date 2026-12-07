@@ -21,6 +21,7 @@ serviceAccount:
 env:
   NODE_ENV: development
   SERVICE_PORT: "3002"
+  PRODUCT_SERVICE_URL: "http://product-service:3003/products"
 
   KAFKA_BROKER: kafka:9092
   KAFKA_CLIENT_ID: admin-service

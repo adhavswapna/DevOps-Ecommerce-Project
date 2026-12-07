@@ -10,7 +10,7 @@ import CheckoutItem from "./CheckoutItem";
 export default function CheckoutContainer() {
   const router = useRouter();
 
-  const { cart } = useCart();
+  const { items } = useCart();
 
   const {
     placeOrder,
@@ -18,7 +18,7 @@ export default function CheckoutContainer() {
   } = useOrders();
 
   const total =
-    cart.reduce(
+    items.reduce(
       (acc, item) =>
         acc +
         item.price *
@@ -74,7 +74,7 @@ export default function CheckoutContainer() {
             },
 
             items:
-              cart.map(
+              items.map(
                 (item) => ({
                   productId:
                     item.productId,
@@ -99,7 +99,7 @@ export default function CheckoutContainer() {
   return (
     <div className="grid md:grid-cols-3 gap-10">
       <div className="md:col-span-2 space-y-4">
-        {cart.map((item) => (
+        {items.map((item) => (
           <CheckoutItem
             key={item.id}
             item={item}

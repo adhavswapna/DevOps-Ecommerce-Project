@@ -224,7 +224,9 @@ export const useLiveNotification = () => {
 
             createdAt:
               new Date()
-              .toISOString()
+              .toISOString(),
+
+            read: false
 
           };
 

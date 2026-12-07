@@ -7,6 +7,22 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Product approval status
+enum ProductStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+}
+
+// Admin review action
+enum ProductReviewAction {
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+}
+
+// Category
 model Category {
   id        String   @id @default(cuid())
   name      String   @unique
@@ -17,6 +33,7 @@ model Category {
   products Product[]
 }
 
+// Product
 model Product {
   id          String   @id @default(cuid())
   vendorId    String
@@ -31,9 +48,17 @@ model Product {
   categoryId String?
   category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
-  images ProductImage[]
+  status ProductStatus @default(PENDING)
+
+  images  ProductImage[]
+  reviews ProductReview[]
+
+  @@index([vendorId])
+  @@index([status])
+  @@index([categoryId])
 }
 
+// Product images
 model ProductImage {
   id        String   @id @default(cuid())
   url       String
@@ -43,4 +68,22 @@ model ProductImage {
   updatedAt DateTime @updatedAt
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+// Product review history
+model ProductReview {
+  id        String              @id @default(cuid())
+  productId String
+  adminId   String
+  action    ProductReviewAction
+  reason    String?
+  createdAt DateTime            @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([adminId])
+  @@index([createdAt])
 }

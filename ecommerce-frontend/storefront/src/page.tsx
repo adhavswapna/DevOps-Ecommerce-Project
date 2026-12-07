@@ -25,7 +25,7 @@ export default function CheckoutPage() {
 
 
   const {
-    cartItems,
+    items: cartItems,
     total,
     loading: cartLoading,
     fetchCart,

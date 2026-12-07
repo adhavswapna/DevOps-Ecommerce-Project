@@ -4,6 +4,7 @@ import { VendorController } from "../controllers/vendor-controller";
 
 import { authMiddleware } from "../middlewares/auth.middleware";
 import { requireRole } from "../middlewares/role.middleware";
+import { internalServiceMiddleware } from "../middlewares/internal-service.middleware";
 
 const router = Router();
 
@@ -35,17 +36,23 @@ router.get(
 
 // =====================================================
 // GET VENDOR BY USER ID
-//
-// TEMPORARILY LEFT WITHOUT JWT AUTHENTICATION.
-// Product Service currently calls this endpoint without
-// forwarding an Authorization header.
-// Secure this separately after implementing token
-// forwarding or service-to-service authentication.
+// INTERNAL SERVICE ONLY
 // =====================================================
 
 router.get(
   "/user/:userId",
+  internalServiceMiddleware,
   VendorController.getVendorByUserId
+);
+
+// =====================================================
+// INTERNAL SERVICE: GET VENDOR BY VENDOR ID
+// =====================================================
+
+router.get(
+  "/internal/:id",
+  internalServiceMiddleware,
+  VendorController.getVendorById
 );
 
 // =====================================================

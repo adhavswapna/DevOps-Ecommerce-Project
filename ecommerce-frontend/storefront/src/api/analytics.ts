@@ -69,4 +69,3 @@ async()=>{
  return res.data;
 
 };
-EOF
