@@ -62,7 +62,7 @@ interface CartState {
     productId: string,
     quantity?: number,
     price?: number
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 
   updateItem: (
     itemId: string,
@@ -175,38 +175,17 @@ export const useCartStore =
       productId,
       quantity = 1,
       price
-    ) => {
+    ): Promise<boolean> => {
       try {
-        /* ==============================================
-           VALIDATE PRODUCT
-        ============================================== */
-
         if (!productId) {
-          toast.error(
-            "Product is required"
-          );
-
-          return;
+          toast.error("Product is required");
+          return false;
         }
 
-        /* ==============================================
-           VALIDATE QUANTITY
-        ============================================== */
-
-        if (
-          !Number.isInteger(quantity) ||
-          quantity <= 0
-        ) {
-          toast.error(
-            "Invalid quantity"
-          );
-
-          return;
+        if (!Number.isInteger(quantity) || quantity <= 0) {
+          toast.error("Invalid quantity");
+          return false;
         }
-
-        /* ==============================================
-           VALIDATE PRICE
-        ============================================== */
 
         if (
           price === undefined ||
@@ -214,44 +193,34 @@ export const useCartStore =
           !Number.isFinite(Number(price)) ||
           Number(price) < 0
         ) {
-          toast.error(
-            "Product price is unavailable"
-          );
-
-          return;
+          toast.error("Product price is unavailable");
+          return false;
         }
-
-        /* ==============================================
-           ADD TO BACKEND
-        ============================================== */
 
         await addToCart({
           productId,
-
           quantity,
-
           price: Number(price),
         });
 
-        /* ==============================================
-           REFRESH CART
-        ============================================== */
+        // Fetch directly so a failed refresh also prevents navigation.
+        const data = await getCart();
+        const items: CartItem[] = Array.isArray(data)
+          ? data
+          : data && Array.isArray(data.items)
+            ? data.items
+            : [];
 
-        await get().fetchCart();
+        set({ items });
 
-        toast.success(
-          "Added to cart"
-        );
+        toast.success("Added to cart");
+        return true;
       } catch (error: any) {
-        console.error(
-          "Failed to add item:",
-          error
-        );
-
+        console.error("Failed to add item:", error);
         toast.error(
-          error?.response?.data?.message ||
-            "Failed to add item"
+          error?.response?.data?.message || "Failed to add item"
         );
+        return false;
       }
     },
 

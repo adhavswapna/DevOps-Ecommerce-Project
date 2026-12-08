@@ -3,6 +3,7 @@ export interface OrderCreatedEvent {
   userId: string;
   userEmail: string;
   totalAmount: number;
+  paymentMethod: string;
   createdAt: string;
 }
 
@@ -20,4 +21,3 @@ export interface PaymentFailedEvent {
   userEmail: string;
   failedAt: string;
 }
-

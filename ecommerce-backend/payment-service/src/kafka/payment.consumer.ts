@@ -1,3 +1,4 @@
+
 // src/kafka/payment.consumer.ts
 
 import { getKafkaConsumer } from "./kafka-client";
@@ -10,6 +11,7 @@ import {
 
 export async function startPaymentConsumer() {
   const consumer = await getKafkaConsumer();
+
   if (!consumer) {
     console.log("⚠️ Kafka disabled for payment-service");
     return;
@@ -35,14 +37,32 @@ export async function startPaymentConsumer() {
         return;
       }
 
-      console.log(`💰 Payment processing for order: ${payload.orderId}`);
+      console.log(`📦 New order received: ${payload.orderId}`);
+
+      // COD orders must not enter online payment processing.
+      if (payload.paymentMethod?.toUpperCase() === "COD") {
+        console.log(
+          `💵 COD order ${payload.orderId}: skipping online payment processing`
+        );
+        return;
+      }
+
+      // Only ONLINE orders should be processed here.
+      if (payload.paymentMethod?.toUpperCase() !== "ONLINE") {
+        console.warn(
+          `⚠️ Unknown payment method for order ${payload.orderId}:`,
+          payload.paymentMethod
+        );
+        return;
+      }
+
+      console.log(`💰 Processing ONLINE payment for order: ${payload.orderId}`);
 
       try {
         /*
-          In production this would call:
-          - Stripe
-          - Razorpay
-          - PayPal
+          Demo payment simulation.
+          Replace with actual Razorpay/Stripe gateway verification
+          before using this flow in production.
         */
 
         const paymentId = "pay_" + Date.now();
@@ -56,9 +76,8 @@ export async function startPaymentConsumer() {
         });
 
         console.log(`✅ Payment success for order ${payload.orderId}`);
-
       } catch (error) {
-        console.error(`❌ Payment failed for order ${payload.orderId}`);
+        console.error(`❌ Payment failed for order ${payload.orderId}`, error);
 
         await publishPaymentFailed({
           orderId: payload.orderId,
@@ -70,3 +89,4 @@ export async function startPaymentConsumer() {
     },
   });
 }
+

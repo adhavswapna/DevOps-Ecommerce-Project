@@ -1,5 +1,6 @@
 // src/app.ts
 import express from "express";
+import cors from "cors";
 import inventoryRoutes from "./routes/inventory.routes";
 
 const app = express();

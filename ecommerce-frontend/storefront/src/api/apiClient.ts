@@ -19,7 +19,7 @@ const BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ??
   (typeof window !== "undefined"
     ? `${window.location.protocol}//${window.location.hostname}:8080`
-    : "http://localhost:8080");
+    : "http://localhost:8081");
 
 console.log("========================================");
 console.log("API BASE URL:", BASE_URL);
@@ -46,6 +46,7 @@ function createApiClient(prefix = ""): AxiosInstance {
  * ========================================================================== */
 
 export const apiClient = createApiClient();
+export const cartApi = createApiClient("/cart");
 
 /* ============================================================================
  * Service Clients
@@ -126,6 +127,7 @@ function addInterceptor(client: AxiosInstance) {
 
 [
   apiClient,
+  cartApi,
   authApi,
   userApi,
   productApi,

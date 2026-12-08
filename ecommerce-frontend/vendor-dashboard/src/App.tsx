@@ -60,7 +60,7 @@ function ProtectedLayout() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename="/vendor">
       <Routes>
         {/* Vendor Login */}
         <Route

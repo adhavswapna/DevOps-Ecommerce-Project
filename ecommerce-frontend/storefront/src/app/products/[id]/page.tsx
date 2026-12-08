@@ -33,8 +33,11 @@ export default function ProductPage() {
   const handleAddToCart = async () => {
     if (!product) return;
 
-    await addItem(product.id, 1, product.price);
-    router.push("/cart");
+    const success = await addItem(product.id, 1, product.price);
+
+    if (success) {
+      router.push("/checkout");
+    }
   };
 
   if (loadingProduct || !product) {

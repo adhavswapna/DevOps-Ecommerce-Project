@@ -240,7 +240,7 @@ const linkStyle: CSSProperties = {
 
 function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename="/admin-dashboard">
       <Routes>
         {/* PUBLIC PAGES */}
 

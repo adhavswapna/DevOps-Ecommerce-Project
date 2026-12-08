@@ -120,6 +120,8 @@ export async function placeOrder(
 
     totalAmount:
       order.totalAmount,
+    
+    paymentMethod: order.paymentMethod,
 
     items:
       order.items.map(

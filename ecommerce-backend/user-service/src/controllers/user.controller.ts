@@ -1,3 +1,4 @@
+
 import { Request, Response } from "express";
 import { UserService } from "../services/user.service";
 import {
@@ -7,7 +8,7 @@ import {
 
 export class UserController {
   /**
-   * 🔥 CREATE USER
+   * CREATE USER
    */
   static async createUser(req: Request, res: Response) {
     try {
@@ -31,7 +32,7 @@ export class UserController {
   }
 
   /**
-   * 👥 GET ALL USERS
+   * GET ALL USERS
    */
   static async getAllUsers(req: Request, res: Response) {
     try {
@@ -54,9 +55,9 @@ export class UserController {
    */
   static async getById(req: Request, res: Response) {
     try {
-      const id = String(req.params.id);	
+      const id = String(req.params.id);
+
       const user = await UserService.getById(id);
-      
 
       if (!user) {
         return res.status(404).json({
@@ -75,7 +76,7 @@ export class UserController {
   }
 
   /**
-   * CURRENT LOGGED-IN USER
+   * GET CURRENT LOGGED-IN USER
    */
   static async getMe(req: Request, res: Response) {
     try {
@@ -98,26 +99,53 @@ export class UserController {
   }
 
   /**
-   * UPDATE PROFILE
+   * UPDATE USER PROFILE
+   *
+   * Supports:
+   * name
+   * email
+   * phone
+   * address
    */
   static async updateProfile(req: Request, res: Response) {
     try {
       const id = String(req.params.id);
-      const { name, email } = req.body;
 
-      const user = await UserService.updateProfile(
-        id,
-        name,
-        email
-      );
+      // Verify that the logged-in user owns this profile.
+      if (req.user!.userId !== id) {
+        return res.status(403).json({
+          message: "You can only update your own profile",
+        });
+      }
 
+      const { name, email, phone, address } = req.body;
+
+      // Validate address type.
+      if (
+        address !== undefined &&
+        address !== null &&
+        typeof address !== "string"
+      ) {
+        return res.status(400).json({
+          message: "Address must be a string",
+        });
+      }
+
+      const user = await UserService.updateProfile(id, {
+        ...(name !== undefined && { name }),
+        ...(email !== undefined && { email }),
+        ...(phone !== undefined && { phone }),
+        ...(address !== undefined && { address }),
+      });
+
+      // Publish existing Kafka profile update event.
       await publishUserProfileUpdated({
         id: user.id,
-        name: user.name!,
+        name: user.name ?? "",
         email: user.email,
       });
 
-      return res.json(user);
+      return res.status(200).json(user);
     } catch (err: any) {
       console.error("❌ updateProfile error:", err);
 
@@ -153,3 +181,4 @@ export class UserController {
     }
   }
 }
+

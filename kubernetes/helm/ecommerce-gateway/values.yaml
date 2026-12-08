@@ -4,6 +4,25 @@ gateway:
   listener: web
 
 routes:
+  # Storefront frontend
+  - path: /
+    pathType: PathPrefix
+    service: storefront
+    port: 3000
+
+  # Vendor dashboard frontend
+  - path: /vendor
+    pathType: PathPrefix
+    service: vendor-dashboard
+    port: 80
+
+  # Admin dashboard frontend
+  - path: /admin-dashboard
+    pathType: PathPrefix
+    service: admin-dashboard
+    port: 80
+
+  # Backend API routes
   - path: /auth
     service: auth-service
     port: 3001
@@ -11,7 +30,7 @@ routes:
   - path: /users
     service: user-service
     port: 3015
-    
+
   - path: /products
     service: product-service
     port: 3003
@@ -20,12 +39,19 @@ routes:
     service: product-service
     port: 3003
 
-  # Cart service routes
-  - path: /
-    pathType: Exact
+  # Dedicated Cart API route
+  - path: /cart
+    pathType: PathPrefix
     service: cart-service
     port: 3005
+    filters:
+      - type: URLRewrite
+        urlRewrite:
+          path:
+            type: ReplacePrefixMatch
+            replacePrefixMatch: /
 
+  # Cart service routes
   - path: /add
     service: cart-service
     port: 3005

@@ -1,4 +1,5 @@
 import express from "express";
+import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import routes from "./routes/cart.routes";
@@ -9,10 +10,25 @@ const app = express();
  * ======================================================
  * MIDDLEWARE
  * ======================================================
- *
- * CORS is handled by Nginx/API Gateway.
- * DO NOT add cors() here.
  */
+
+app.use(
+  cors({
+    origin: [
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+    ],
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: [
+      "Authorization",
+      "Content-Type",
+      "Accept",
+      "Origin",
+      "X-Requested-With",
+    ],
+  })
+);
 
 app.use(helmet());
 app.use(morgan("dev"));

@@ -1,3 +1,4 @@
+
 import prisma from "../db/prisma/prisma";
 
 export class UserService {
@@ -40,15 +41,16 @@ export class UserService {
    */
   static async updateProfile(
     id: string,
-    name: string,
-    email: string
+    data: {
+      name?: string;
+      email?: string;
+      phone?: string | null;
+      address?: string | null;
+    }
   ) {
     return prisma.user.update({
       where: { id },
-      data: {
-        name,
-        email,
-      },
+      data,
     });
   }
 
@@ -61,3 +63,4 @@ export class UserService {
     });
   }
 }
+
