@@ -143,9 +143,9 @@ export async function getAdminAnalytics() {
   // COUNT UNIQUE USERS
   // ===================================================
 
-  const uniqueUsers = new Set(
+  const uniqueUsers = new Set<string>(
     events.map(
-      (item) => item.userId
+      (item: { userId: string }) => item.userId
     )
   );
 
