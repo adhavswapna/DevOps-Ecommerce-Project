@@ -1,0 +1,36 @@
+
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+
+metadata:
+  name: ecommerce-microservices
+  namespace: argocd
+
+spec:
+  generators:
+    - git:
+        repoURL: https://github.com/adhavswapna/DevOps-Ecommerce-Project.git
+        revision: main
+        directories:
+          - path: kubernetes/helm/microservices/*
+
+  template:
+    metadata:
+      name: '{{path.basename}}'
+    spec:
+      project: default
+
+      source:
+        repoURL: https://github.com/adhavswapna/DevOps-Ecommerce-Project.git
+        targetRevision: main
+        path: '{{path}}'
+        helm:
+          releaseName: '{{path.basename}}'
+
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: ecommerce-dev
+
+      syncPolicy:
+        syncOptions:
+          - CreateNamespace=false
