@@ -7,7 +7,7 @@ metadata:
     {{- include "admin-service.labels" . | nindent 4 }}
 data:
   NODE_ENV: {{ .Values.env.NODE_ENV | quote }}
-  PORT: {{ .Values.env.PORT | quote }}
+  SERVICE_PORT: {{ .Values.env.SERVICE_PORT | quote }}
   PRODUCT_SERVICE_URL: {{ .Values.env.PRODUCT_SERVICE_URL | quote }}
 
   KAFKA_BROKER: {{ .Values.env.KAFKA_BROKER | quote }}

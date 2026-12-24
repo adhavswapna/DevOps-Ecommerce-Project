@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 export const config = {
-  port: process.env.SERVICE_PORT || 3000,
+  port: process.env.SERVICE_PORT || 3002,
   serviceName: process.env.SERVICE_NAME || "ADMIN_SERVICE",
   databaseUrl: process.env.DATABASE_URL!,
   kafkaBroker: process.env.KAFKA_BROKER!,
