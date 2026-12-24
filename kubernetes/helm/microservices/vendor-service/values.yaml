@@ -29,8 +29,7 @@ config:
   kafkaBroker: kafka:9092
   kafkaClientId: vendor-service
   enableKafka: "true"
-  REDIS_HOST: redis
-  REDIS_PORT: "6379"
-
-  JWT_EXPIRES_IN: 7d
+  redisHost: redis
+  redisPort: "6379"
+  jwtExpiresIn: "7d"
 
