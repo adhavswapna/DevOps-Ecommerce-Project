@@ -12,13 +12,11 @@ routes:
 
   # Vendor dashboard frontend
   - path: /vendor
-    pathType: PathPrefix
     service: vendor-dashboard
     port: 80
 
   # Admin dashboard frontend
   - path: /admin-dashboard
-    pathType: PathPrefix
     service: admin-dashboard
     port: 80
 
@@ -31,9 +29,17 @@ routes:
     service: user-service
     port: 3015
 
-  - path: /products
+  # Product API: /api/products -> /products
+  - path: /api/products
+    pathType: PathPrefix
     service: product-service
     port: 3003
+    filters:
+      - type: URLRewrite
+        urlRewrite:
+          path:
+            type: ReplacePrefixMatch
+            replacePrefixMatch: /products
 
   - path: /upload
     service: product-service

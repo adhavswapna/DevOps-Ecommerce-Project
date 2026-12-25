@@ -16,7 +16,7 @@ export const getProducts = async (category?: string) => {
 
     console.log("Category:", category || "ALL");
 
-    const res = await axios.get(`${API_URL}/products/`, {
+    const res = await axios.get(`${API_URL}/api/products/`, {
       timeout: 30000,
       withCredentials: false,
       params: category
@@ -71,7 +71,7 @@ export const getProductById = async (id: string) => {
     console.log("Product ID:", id);
 
     const res = await axios.get(
-      `${API_URL}/products/${id}`,
+      `${API_URL}/api/products/${id}`,
       {
         timeout: 30000,
         withCredentials: false,

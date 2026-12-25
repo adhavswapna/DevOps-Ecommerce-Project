@@ -54,7 +54,7 @@ export const cartApi = createApiClient("/cart");
 
 export const authApi = createApiClient("/auth");
 export const userApi = createApiClient("/users");
-export const productApi = createApiClient("/products");
+export const productApi = createApiClient("/api/products");
 export const orderApi = createApiClient("/orders");
 export const paymentApi = createApiClient("/payments");
 export const ratingApi = createApiClient("/ratings");
