@@ -132,3 +132,15 @@ routes:
   - path: /ws/notifications
     service: notification-service
     port: 8080
+
+  # Product images via MinIO
+  - path: /media
+    pathType: PathPrefix
+    service: minio
+    port: 9000
+    filters:
+      - type: URLRewrite
+        urlRewrite:
+          path:
+            type: ReplacePrefixMatch
+            replacePrefixMatch: /
