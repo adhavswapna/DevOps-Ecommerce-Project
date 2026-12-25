@@ -18,7 +18,7 @@ import { useAuthStore } from "@/store/auth.store";
 const BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ??
   (typeof window !== "undefined"
-    ? `${window.location.protocol}//${window.location.hostname}:8080`
+    ? window.location.origin
     : "http://localhost:8081");
 
 console.log("========================================");
