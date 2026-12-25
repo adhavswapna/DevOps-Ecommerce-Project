@@ -10,7 +10,7 @@ async(
 
  const res =
  await apiClient.post(
-  "/orders",
+  "/api/orders",
   data
  );
 
@@ -29,7 +29,7 @@ async()=>{
 
  const res =
  await apiClient.get(
-  "/orders"
+  "/api/orders"
  );
 
 
@@ -50,7 +50,7 @@ async(
 
  const res =
  await apiClient.get(
-  `/orders/${id}`
+  `/api/orders/${id}`
  );
 
 
@@ -71,7 +71,7 @@ async(
 
  const res =
  await apiClient.patch(
-  `/orders/${id}/cancel`
+  `/api/orders/${id}/cancel`
  );
 
 
@@ -93,7 +93,7 @@ async(
 
  const res =
  await apiClient.patch(
-  `/orders/${id}/status`,
+  `/api/orders/${id}/status`,
   {
     status
   }

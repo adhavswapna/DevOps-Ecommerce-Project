@@ -81,11 +81,19 @@ routes:
   - path: /move-to-wishlist
     service: cart-service
     port: 3005
-
-  - path: /orders
+    
+  - path: /api/orders
+    pathType: PathPrefix
     service: order-service
     port: 3006
+    filters:
+      - type: URLRewrite
+        urlRewrite:
+          path:
+            type: ReplacePrefixMatch
+            replacePrefixMatch: /orders
 
+  
   - path: /payments
     service: payment-service
     port: 3007
