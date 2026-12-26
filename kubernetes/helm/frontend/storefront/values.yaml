@@ -3,7 +3,7 @@ replicaCount: 1
 image:
   repository: storefront
   pullPolicy: IfNotPresent
-  tag: "traefik-v4"
+  tag: "traefik-v5"
 
 imagePullSecrets: []
 
